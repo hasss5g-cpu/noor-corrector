@@ -11,11 +11,16 @@ import {
   cleanClassNumber,
   cleanStudentId,
   cleanStudentName,
+  extractSchoolInfo,
   findHeaderRow,
+  hijriYearFor,
+  observationFileName,
+  observationGroupsFor,
   parseGuidanceRows,
   stageNameFromCode,
   toLatinDigits,
 } from "../assets/js/engine.js";
+import { paginateObservationGroups } from "../assets/js/observation-sheets.js";
 
 const require = createRequire(import.meta.url);
 const XLSX = require("../vendor/xlsx.full.min.js");
@@ -363,4 +368,111 @@ test("buildCorrectionWorkbook writes one styled RTL sheet with the exact request
 
 test("output filename is the Arabic base name requested by the user", () => {
   assert.equal(OUTPUT_FILENAME, "قاعدة التصحيح الآلي.xlsx");
+});
+
+/* --------------------------------------------------------------------------
+   Observation sheets: school info, year, grouping, pagination and file name
+   -------------------------------------------------------------------------- */
+
+test("hijriYearFor follows the Umm al-Qura year for the current system date", () => {
+  assert.equal(hijriYearFor(new Date("2026-12-25T12:00:00Z")), 1448);
+  assert.equal(hijriYearFor(new Date("2025-12-25T12:00:00Z")), 1447);
+  assert.equal(hijriYearFor(new Date("2027-01-05T12:00:00Z")), 1448);
+  assert.throws(() => hijriYearFor(new Date("not-a-date")), RangeError);
+});
+
+test("extractSchoolInfo reads name from the adjacent Sheet1 cell", () => {
+  assert.deepEqual(
+    extractSchoolInfo([
+      ["School Info"],
+      ["", "اسم المدرسة", "المتوسطة النموذجية"],
+      ["", "مرحلة المدرسة", "2"],
+    ]),
+    { schoolName: "المتوسطة النموذجية" },
+  );
+});
+
+test("extractSchoolInfo tolerates inline labels, value below, and missing names", () => {
+  assert.equal(extractSchoolInfo([["اسم المدرسة: مدرسة الفرضية"]]).schoolName, "مدرسة الفرضية");
+  assert.equal(extractSchoolInfo([["اسم المدرسة"], ["مدرسة الفرضية"]]).schoolName, "مدرسة الفرضية");
+  assert.equal(extractSchoolInfo([["School Info"], ["x", "y"]]).schoolName, "");
+  assert.equal(extractSchoolInfo(null).schoolName, "");
+});
+
+test("analyzeWorkbook copies the school name from Sheet1 into meta", () => {
+  const buffer = makeXlsxWorkbook(
+    aoa(HEADERS, [{ classNo: "1", stage: "0720", name: "ريماز فيصل عبد الله الرشيدي", studentId: "1000000001" }]),
+  );
+  const result = analyzeWorkbook(buffer, XLSX);
+  assert.equal(result.meta.schoolName, "مدرسة اختبار");
+  assert.equal(result.warnings.some((warning) => warning.code === "missing_school_name"), false);
+});
+
+test("a missing school name is a warning and leaves reports unavailable", () => {
+  const rows = aoa(HEADERS, [{ classNo: "1", stage: "0720", name: "ريماز فيصل عبد الله الرشيدي", studentId: "1000000001" }]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["School Info"]]), "Sheet1");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Sheet2");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[""]]), "Sheet3");
+  const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+  const result = analyzeWorkbook(buffer, XLSX);
+  assert.equal(result.meta.schoolName, "");
+  const warning = result.warnings.find((item) => item.code === "missing_school_name");
+  assert.ok(warning);
+  assert.equal(result.stats.warningCount, result.warnings.length);
+  assert.equal(result.canGenerate, true); // base generation still works; only reports are blocked in the UI.
+});
+
+test("observationGroupsFor preserves base order and groups per class", () => {
+  const records = [
+    { stageName: "أول متوسط", classNumber: "2", classLabel: "أول متوسط - 2", studentId: "A", name: "طالب أ" },
+    { stageName: "أول متوسط", classNumber: "1", classLabel: "أول متوسط - 1", studentId: "B", name: "طالب ب" },
+    { stageName: "أول متوسط", classNumber: "2", classLabel: "أول متوسط - 2", studentId: "C", name: "طالب ج" },
+    { stageName: "ثاني متوسط", classNumber: "1", classLabel: "ثاني متوسط - 1", studentId: "X", name: "طالب س" },
+  ];
+  const all = observationGroupsFor(records, { stageName: "أول متوسط", classNumber: "__all__" });
+  assert.deepEqual(all.map((group) => group.classNumber), ["2", "1"]);
+  assert.deepEqual(all[0].students.map((student) => student.studentId), ["A", "C"]);
+  assert.deepEqual(all[1].students.map((student) => student.studentId), ["B"]);
+
+  const single = observationGroupsFor(records, { stageName: "أول متوسط", classNumber: "2" });
+  assert.equal(single.length, 1);
+  assert.deepEqual(single[0].students.map((student) => student.studentId), ["A", "C"]);
+  assert.deepEqual(observationGroupsFor(records, { stageName: "ثالث متوسط", classNumber: "__all__" }), []);
+});
+
+test("paginateObservationGroups numbers pages and serials across the whole PDF", () => {
+  const students = Array.from({ length: 70 }, (_, index) => ({ studentId: String(index + 1), name: `طالب ${index + 1}` }));
+  const groups = [
+    { stageName: "أول متوسط", classNumber: "1", classLabel: "أول متوسط - 1", students },
+    {
+      stageName: "أول متوسط",
+      classNumber: "2",
+      classLabel: "أول متوسط - 2",
+      students: students.slice(0, 5),
+    },
+  ];
+  const pages = paginateObservationGroups(groups, 34);
+  assert.equal(pages.length, 4);
+  assert.deepEqual(pages.map((page) => page.students.length), [34, 34, 2, 5]);
+  assert.deepEqual(pages.map((page) => page.startSerial), [1, 35, 69, 1]);
+  assert.deepEqual(pages.map((page) => page.pageNumber), [1, 2, 3, 4]);
+  assert.deepEqual(pages.map((page) => page.classPageIndex), [0, 1, 2, 0]);
+  assert.deepEqual(pages.map((page) => page.totalPages), [4, 4, 4, 4]);
+  assert.equal(pages[3].group.classLabel, "أول متوسط - 2");
+});
+
+test("observationFileName produces safe Arabic names for single and combined sheets", () => {
+  assert.equal(
+    observationFileName({ stageName: "أول متوسط", classLabel: "أول متوسط - 1", subject: "الرياضيات" }),
+    "كشف الرصد - أول متوسط - 1 - الرياضيات.pdf",
+  );
+  assert.equal(
+    observationFileName({ stageName: "أول متوسط", subject: "اللغة العربية", allClasses: true }),
+    "كشوف الرصد - أول متوسط - اللغة العربية.pdf",
+  );
+  assert.equal(
+    observationFileName({ stageName: "ثاني متوسط", classLabel: "ثاني متوسط - 2", subject: 'رياضيات/إضافية: "أ"' }),
+    "كشف الرصد - ثاني متوسط - 2 - رياضيات - إضافية - أ.pdf",
+  );
 });

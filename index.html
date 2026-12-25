@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>عُبور | من قاعدة نور إلى قاعدة التصحيح الآلي</title>
-  <meta name="description" content="حوّل قاعدة الإرشاد من نظام نور إلى قاعدة تصحيح آلي جاهزة لريمارك: تنظيف الأسماء واختصارها إلى رباعية، دمج المرحلة والفصل، وتنزيل ملف Excel فورًا. تتم المعالجة داخل متصفحك.">
+  <meta name="description" content="حوّل قاعدة الإرشاد من نور إلى قاعدة تصحيح آلي جاهزة لريمارك، وأنشئ كشوف رصد رسمية قابلة للطباعة باسم مدرستك. تنظيف الأسماء ودمج المرحلة والفصل، بمعالجة محلية داخل متصفحك.">
   <meta name="author" content="عُبور">
   <meta name="theme-color" content="#0c2e25">
   <meta name="color-scheme" content="light">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="ar_SA">
   <meta property="og:site_name" content="عُبور">
   <meta property="og:title" content="عُبور | من قاعدة نور إلى قاعدة التصحيح الآلي">
-  <meta property="og:description" content="قاعدة Excel رباعية الأسماء، جاهزة لريمارك في ثوانٍ. المعالجة داخل متصفحك، وبيانات الطلاب لا تغادره.">
+  <meta property="og:description" content="قاعدة Excel رباعية الأسماء وكشوف رصد رسمية جاهزة للطباعة. المعالجة داخل متصفحك، وبيانات الطلاب لا تغادره.">
   <meta property="og:url" content="https://hasss5g-cpu.github.io/noor-corrector/">
   <meta property="og:image" content="https://hasss5g-cpu.github.io/noor-corrector/assets/img/og-cover.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="عُبور — من قاعدة نور إلى قاعدة جاهزة للتصحيح">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="عُبور | من قاعدة نور إلى قاعدة التصحيح الآلي">
-  <meta name="twitter:description" content="حوّل قاعدة الإرشاد من نور إلى قاعدة Excel جاهزة لريمارك، داخل متصفحك.">
+  <meta name="twitter:description" content="حوّل قاعدة الإرشاد من نور إلى قاعدة Excel وكشوف رصد رسمية جاهزة للطباعة، داخل متصفحك.">
   <meta name="twitter:image" content="https://hasss5g-cpu.github.io/noor-corrector/assets/img/og-cover.png">
 
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; media-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'">
@@ -65,6 +65,8 @@
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9"/><path d="M18 13v6H5V6h6"/></symbol>
     <symbol id="i-broom" viewBox="0 0 24 24"><path d="m14 4 6 6M9 9l6-6M7.5 10.5l6 6M4 20c2.5-1 4.5-3 5.5-6l1.5-2.5 2.5 2.5L11 15c-2 2.5-4 4-7 5z"/></symbol>
+    <symbol id="i-printer" viewBox="0 0 24 24"><path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7zM7 17h10"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></symbol>
   </svg>
 
   <header class="site-header">
@@ -87,6 +89,7 @@
       </a>
 
       <nav class="site-nav" aria-label="التنقل الرئيسي">
+        <a href="#reports">كشوف الرصد</a>
         <a href="#how">كيف يعمل</a>
         <a href="#rules">القواعد</a>
         <a href="#privacy">الخصوصية</a>
@@ -461,6 +464,132 @@
     </section>
 
     <!-- ================================================================
+         OBSERVATION SHEETS
+    ================================================================= -->
+    <section class="section observation-section" id="reports" aria-labelledby="reports-title">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> أداة إضافية</p>
+            <h2 id="reports-title">كشوف الرصد… جاهزة للطباعة.</h2>
+          </div>
+          <p class="section-heading__lead">اختر المرحلة والصف والمادة، وننشئ كشف رصد رسميًا بالطلاب ودرجة الاختبار، باسم مدرستك من الورقة الأولى.</p>
+        </div>
+
+        <div class="observation-panel" id="observationPanel" data-state="locked">
+          <div class="observation-empty" id="observationEmpty">
+            <span class="observation-empty__icon" aria-hidden="true"><svg class="icon"><use href="#i-printer"></use></svg></span>
+            <p class="eyebrow">كشوف الرصد</p>
+            <h3>ارفع قاعدة الإرشاد أولًا</h3>
+            <p>بعد قراءة القاعدة بنجاح، ستظهر هنا اختيارات المرحلة والصف والمادة لتنزيل كشف الرصد.</p>
+            <a class="btn btn--lime" href="#tool">
+              الذهاب إلى مساحة العمل
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+            </a>
+          </div>
+
+          <div class="observation-blocked" id="observationBlocked" role="status" hidden>
+            <span class="observation-empty__icon observation-empty__icon--warn" aria-hidden="true"><svg class="icon"><use href="#i-alert"></use></svg></span>
+            <h3 id="observationBlockedTitle">أكمل مراجعة البيانات أولًا</h3>
+            <p id="observationBlockedText">تحتاج كشوف الرصد إلى قاعدة بلا ملاحظات مانعة.</p>
+            <a class="btn btn--soft" href="#tool">العودة إلى مساحة العمل</a>
+          </div>
+
+          <div class="observation-builder" id="observationBuilder" hidden>
+            <div class="observation-form">
+              <div class="observation-form__head">
+                <span class="observation-kicker">
+                  <svg class="icon" aria-hidden="true"><use href="#i-printer"></use></svg>
+                  مولّد كشوف الرصد
+                </span>
+                <span class="year-chip" id="observationYearChip">
+                  <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>
+                  <span id="observationYearText">العام الدراسي / 1448هـ</span>
+                </span>
+              </div>
+              <h3>جهّز كشف الرصد</h3>
+              <p>اختر المرحلة والشعبة والمادة. يظهر الكشف بالترتيب نفسه الوارد في قاعدتك، دون تغيير.</p>
+
+              <form id="observationForm" novalidate>
+                <div class="observation-fields">
+                  <label class="field" for="observationStage">
+                    <span>المرحلة</span>
+                    <select id="observationStage" name="stage"></select>
+                  </label>
+                  <label class="field" for="observationClass">
+                    <span>الصف</span>
+                    <select id="observationClass" name="class"></select>
+                  </label>
+                  <label class="field" for="observationSubject">
+                    <span>المادة</span>
+                    <select id="observationSubject" name="subject">
+                      <option value="">اختر المادة…</option>
+                      <option value="القرآن الكريم">القرآن الكريم</option>
+                      <option value="الدراسات الإسلامية">الدراسات الإسلامية</option>
+                      <option value="اللغة العربية">اللغة العربية</option>
+                      <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
+                      <option value="الرياضيات">الرياضيات</option>
+                      <option value="العلوم">العلوم</option>
+                      <option value="الدراسات الاجتماعية">الدراسات الاجتماعية</option>
+                      <option value="المهارات الرقمية">المهارات الرقمية</option>
+                      <option value="المهارات الحياتية والأسرية">المهارات الحياتية والأسرية</option>
+                      <option value="التربية الفنية">التربية الفنية</option>
+                      <option value="التربية البدنية">التربية البدنية</option>
+                      <option value="__other__">مادة أخرى…</option>
+                    </select>
+                  </label>
+                  <label class="field" for="observationPeriod">
+                    <span>الفترة الدراسية <small>اختياري</small></span>
+                    <select id="observationPeriod" name="period">
+                      <option value="">تُترك للتعبئة اليدوية</option>
+                      <option value="الأولى">الأولى</option>
+                      <option value="الثانية">الثانية</option>
+                      <option value="الثالثة">الثالثة</option>
+                    </select>
+                  </label>
+                  <label class="field field--other" id="observationOtherField" for="observationOtherSubject" hidden>
+                    <span>اسم المادة</span>
+                    <input type="text" id="observationOtherSubject" name="otherSubject" placeholder="اكتب اسم المادة…" maxlength="60" autocomplete="off">
+                  </label>
+                </div>
+
+                <p class="field-note">
+                  <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+                  <span>اسم المدرسة يُقرأ من الورقة الأولى، والعام الدراسي يُحدَّث تلقائيًا حسب تاريخ اليوم.</span>
+                </p>
+
+                <button class="btn btn--lime btn--report" id="observationDownloadBtn" type="submit" disabled>
+                  <span class="btn__spinner" aria-hidden="true"></span>
+                  <svg class="icon btn__idle-icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                  <span id="observationDownloadText">تنزيل كشوف الرصد</span>
+                </button>
+                <p class="report-button-note" id="observationButtonNote">اختر المادة أولًا لتفعيل التنزيل.</p>
+              </form>
+
+              <div class="report-result" id="reportResult" role="status" aria-live="polite" hidden>
+                <span class="report-result__icon" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>
+                <div class="report-result__copy">
+                  <strong id="reportResultTitle">تم تنزيل كشف الرصد</strong>
+                  <span id="reportResultMeta">—</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="observation-preview">
+              <div class="preview-frame">
+                <canvas id="observationPreview" class="observation-preview__canvas" width="794" height="1123" role="img" aria-label="معاينة مصغّرة لكشف الرصد"></canvas>
+              </div>
+              <p class="observation-preview__caption">
+                <svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>
+                <span>معاينة مصغّرة لأول صفحة · <span id="observationPreviewMeta">—</span></span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
          HOW IT WORKS
     ================================================================= -->
     <section class="section how-section" id="how" aria-labelledby="how-title">
@@ -663,6 +792,12 @@
             </div>
           </details>
           <details class="faq-item" name="faq">
+            <summary>كيف تُجهّز كشوف الرصد؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
+            <div class="faq-answer">
+              <p>بعد رفع قاعدة الإرشاد، انتقل إلى قسم <strong>كشوف الرصد</strong> واختر المرحلة والصف والمادة، ويمكنك تحديد الفترة الدراسية أو تركها للتعبئة اليدوية. يُقرأ اسم المدرسة من الورقة الأولى، ويُحدَّث العام الدراسي الهجري تلقائيًا حسب تاريخ اليوم. يُنزّل كشف PDF بمقاس A4 مرتب حسب القاعدة، ويحتوي: الرقم المسلسل، رقم الطالب، اسم الطالب، وعمود درجة الاختبار. ويمكن اختيار «كل الصفوف» لتنزيل كشوف المرحلة في ملف PDF واحد.</p>
+            </div>
+          </details>
+          <details class="faq-item" name="faq">
             <summary>كيف تتعامل الأداة مع الأسماء الطويلة أو المركّبة؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
             <div class="faq-answer">
               <p>بعد حذف «بن» و«بنت» و«ابن» و«ابنة»، تُحسب الأسماء المركّبة اسمًا واحدًا، مثل: عبد الله، عبد الرحمن، أبو بكر، أم كلثوم، شمس الدين، نور الدين، ضيف الله، آل ياسين. إذا بقي أكثر من أربعة أسماء، نحتفظ بالاسم الأول واسم الأب واسم الجد ثم اللقب (آخر اسم)، ونحذف الزوائد الوسطى. وإذا كان الاسم أقصر من أربعة، يبقى كما هو ولا نخترع له أسماء.</p>
@@ -717,6 +852,7 @@
           <div>
             <strong>الموقع</strong>
             <a href="#tool">مساحة العمل</a>
+            <a href="#reports">كشوف الرصد</a>
             <a href="#how">كيف يعمل</a>
             <a href="#rules">القواعد</a>
             <a href="#faq">الأسئلة</a>
@@ -743,6 +879,7 @@
   <!-- Vendored locally: no CDN, no third-party request at runtime. -->
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/exceljs.min.js"></script>
+  <script src="./vendor/jspdf.umd.min.js"></script>
   <script type="module" src="./assets/js/app.js"></script>
 </body>
 </html>

@@ -4,11 +4,23 @@ import {
   GuidanceInputError,
   analyzeWorkbook,
   buildCorrectionWorkbook,
+  hijriYearFor,
   nameMatchKey,
+  observationFileName,
+  observationGroupsFor,
 } from "./engine.js";
+import {
+  createObservationPdf,
+  drawObservationPage,
+  ensureObservationFonts,
+  loadImageAsset,
+  paginateObservationGroups,
+} from "./observation-sheets.js";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const OBSERVATION_LOGO_URL = new URL("./assets/img/moe-logo.png", window.location.href).href;
+const OBSERVATION_PREVIEW_SCALE = 1.5;
 const NUMBER_FORMAT = new Intl.NumberFormat("ar-SA-u-nu-latn");
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -73,6 +85,30 @@ const els = {
   toast: $("#toast"),
   liveRegion: $("#liveRegion"),
   year: $("#year"),
+  observationSection: $("#reports"),
+  observationPanel: $("#observationPanel"),
+  observationEmpty: $("#observationEmpty"),
+  observationBlocked: $("#observationBlocked"),
+  observationBlockedTitle: $("#observationBlockedTitle"),
+  observationBlockedText: $("#observationBlockedText"),
+  observationBuilder: $("#observationBuilder"),
+  observationYearChip: $("#observationYearChip"),
+  observationYearText: $("#observationYearText"),
+  observationForm: $("#observationForm"),
+  observationStage: $("#observationStage"),
+  observationClass: $("#observationClass"),
+  observationSubject: $("#observationSubject"),
+  observationPeriod: $("#observationPeriod"),
+  observationOtherField: $("#observationOtherField"),
+  observationOtherSubject: $("#observationOtherSubject"),
+  observationDownloadBtn: $("#observationDownloadBtn"),
+  observationDownloadText: $("#observationDownloadText"),
+  observationButtonNote: $("#observationButtonNote"),
+  observationPreview: $("#observationPreview"),
+  observationPreviewMeta: $("#observationPreviewMeta"),
+  reportResult: $("#reportResult"),
+  reportResultTitle: $("#reportResultTitle"),
+  reportResultMeta: $("#reportResultMeta"),
 };
 
 const DEFAULT_DROP = {
@@ -90,6 +126,9 @@ const state = {
   previewRows: [],
   objectUrls: new Set(),
   dragDepth: 0,
+  reportLogo: null,
+  reportLogoPromise: null,
+  reportBusy: false,
 };
 
 let toastTimer = null;
@@ -264,6 +303,8 @@ function enterUploadAttempt() {
   hideBlockingBox();
   setStepper(1);
   setDropLoading(false);
+  els.reportResult.hidden = true;
+  updateObservationReportUI();
 }
 
 function resetToEmpty({ focusDropzone = true } = {}) {
@@ -307,8 +348,12 @@ function renderWarnings(analysis) {
       title: "موضع مختلف لصف العناوين",
       description: "تم العثور على العناوين تلقائيًا بدل الاعتماد على الصف الرابع.",
     },
+    missing_school_name: {
+      title: "اسم المدرسة غير موجود في الورقة الأولى",
+      description: "لن تتاح كشوف الرصد حتى يُعثر على اسم المدرسة.",
+    },
   };
-  const order = ["atypical_student_id", "short_name", "sheet_count", "header_offset"];
+  const order = ["atypical_student_id", "short_name", "sheet_count", "header_offset", "missing_school_name"];
   const grouped = new Map();
   for (const warning of warnings) {
     const list = grouped.get(warning.code) || [];
@@ -531,6 +576,7 @@ function renderReview() {
   els.resultBox.hidden = true;
   els.previewSearch.value = "";
   els.previewSearch.disabled = analysis.records.length === 0;
+  updateObservationReportUI();
 }
 
 /* --------------------------------------------------------------------------
@@ -599,6 +645,10 @@ async function loadDemoFile() {
 }
 
 async function handleFile(file) {
+  if (state.reportBusy) {
+    showToast("انتظر حتى ينتهي تجهيز كشف الرصد ثم أعد المحاولة.", 3200);
+    return;
+  }
   if (!file || state.reading || state.generating) return;
 
   const validationError = validateFile(file);
@@ -939,12 +989,345 @@ function openGeneratedPreview() {
 }
 
 /* --------------------------------------------------------------------------
+   Observation sheets (كشوف الرصد)
+   -------------------------------------------------------------------------- */
+
+function studentCountPhrase(count) {
+  if (count === 1) return "طالب واحد";
+  if (count === 2) return "طالبان";
+  if (count >= 3 && count <= 10) return `${formatNumber(count)} طلاب`;
+  return `${formatNumber(count)} طالبًا`;
+}
+
+function pagesCountPhrase(count) {
+  if (count === 1) return "صفحة واحدة";
+  if (count === 2) return "صفحتان";
+  if (count >= 3 && count <= 10) return `${formatNumber(count)} صفحات`;
+  return `${formatNumber(count)} صفحة`;
+}
+
+function refreshObservationYear() {
+  const year = hijriYearFor(new Date());
+  els.observationYearText.textContent = `العام الدراسي / ${year}هـ`;
+  return year;
+}
+
+function getObservationLogo() {
+  if (state.reportLogo?.complete) return Promise.resolve(state.reportLogo);
+  if (!state.reportLogoPromise) {
+    state.reportLogoPromise = loadImageAsset(OBSERVATION_LOGO_URL)
+      .then((image) => {
+        state.reportLogo = image;
+        return image;
+      })
+      .catch((error) => {
+        state.reportLogoPromise = null;
+        throw error;
+      });
+  }
+  return state.reportLogoPromise;
+}
+
+function observationSubjectValue() {
+  if (els.observationSubject.value === "__other__") {
+    return els.observationOtherSubject.value.replace(/\s+/gu, " ").trim();
+  }
+  return els.observationSubject.value;
+}
+
+function getObservationSelection() {
+  const classNumber = els.observationClass.value;
+  return {
+    stageName: els.observationStage.value,
+    classNumber,
+    allClasses: classNumber === "__all__",
+    subject: observationSubjectValue(),
+    period: els.observationPeriod.value,
+  };
+}
+
+function fillObservationClasses(preserveSelection = false) {
+  const previous = els.observationClass.value;
+  const groups = observationGroupsFor(state.analysis.records, {
+    stageName: els.observationStage.value,
+    classNumber: "__all__",
+  });
+  const options = groups.map((group) => {
+    const option = document.createElement("option");
+    option.value = group.classNumber;
+    option.textContent = group.classLabel;
+    return option;
+  });
+  if (groups.length) {
+    const allOption = document.createElement("option");
+    allOption.value = "__all__";
+    allOption.textContent = `كل الصفوف — ملف PDF مجمّع (${pagesCountPhrase(observationGroupsPages(groups).length)})`;
+    options.push(allOption);
+  } else {
+    const emptyOption = document.createElement("option");
+    emptyOption.value = "";
+    emptyOption.textContent = "لا توجد صفوف في هذه المرحلة";
+    options.push(emptyOption);
+  }
+  els.observationClass.replaceChildren(...options);
+  if (preserveSelection && Array.from(els.observationClass.options).some((option) => option.value === previous)) {
+    els.observationClass.value = previous;
+  } else {
+    els.observationClass.value = groups[0]?.classNumber || "";
+  }
+}
+
+function observationGroupsPages(groups) {
+  return paginateObservationGroups(groups);
+}
+
+function fillObservationStages() {
+  const stages = state.analysis.stats.stageDistribution.map((stage) => stage.name);
+  const options = state.analysis.stats.stageDistribution.map((stage) => {
+    const option = document.createElement("option");
+    option.value = stage.name;
+    option.textContent = `${stage.name} — ${studentCountPhrase(stage.count)}`;
+    return option;
+  });
+  els.observationStage.replaceChildren(...options);
+  els.observationStage.value = stages[0] || "";
+  els.observationStage.disabled = stages.length <= 1;
+  fillObservationClasses(false);
+}
+
+function toggleObservationOtherSubject({ focus = false } = {}) {
+  const isOther = els.observationSubject.value === "__other__";
+  els.observationOtherField.hidden = !isOther;
+  els.observationOtherSubject.required = isOther;
+  if (focus && isOther) {
+    window.requestAnimationFrame(() => els.observationOtherSubject.focus());
+  }
+}
+
+function updateObservationButtonState() {
+  if (!els.observationBuilder || els.observationBuilder.hidden) {
+    els.observationDownloadBtn.disabled = true;
+    return;
+  }
+  const selection = getObservationSelection();
+  const groups = observationGroupsFor(state.analysis.records, {
+    stageName: selection.stageName,
+    classNumber: selection.classNumber,
+  });
+  const hasClass = groups.some((group) => group.students.length > 0);
+  const hasPdfEngine = Boolean(window.jspdf?.jsPDF);
+  const hasSchoolName = Boolean(state.analysis?.meta?.schoolName);
+  const ready = Boolean(hasClass && selection.subject && hasPdfEngine && hasSchoolName && state.analysis?.canGenerate);
+
+  els.observationDownloadBtn.disabled = state.reportBusy || !ready;
+  els.observationDownloadBtn.classList.toggle("is-busy", state.reportBusy);
+  els.observationDownloadBtn.setAttribute("aria-busy", state.reportBusy ? "true" : "false");
+  if (state.reportBusy) return;
+
+  let note;
+  if (!hasPdfEngine) {
+    note = "تعذّر تحميل مولّد ملفات PDF. أعد تحميل الصفحة ثم حاول مرة أخرى.";
+  } else if (!selection.subject) {
+    note =
+      els.observationSubject.value === "__other__"
+        ? "اكتب اسم المادة أولًا لتفعيل التنزيل."
+        : "اختر المادة أولًا لتفعيل التنزيل.";
+  } else if (!hasClass) {
+    note = "اختر الصف أولًا لتفعيل التنزيل.";
+  } else if (selection.allClasses) {
+    note = `سيُنزّل ملف PDF واحد يضم ${pagesCountPhrase(observationGroupsPages(groups).length)} لجميع صفوف المرحلة، مرتبة حسب القاعدة.`;
+  } else {
+    note = "سيُنزّل كشف الرصد بصيغة PDF جاهز للطباعة.";
+  }
+  els.observationButtonNote.textContent = note;
+}
+
+function refreshObservationPreviewAndButton() {
+  if (els.observationBuilder.hidden || !state.analysis) return;
+  const year = refreshObservationYear();
+  const selection = getObservationSelection();
+  const groups = observationGroupsFor(state.analysis.records, {
+    stageName: selection.stageName,
+    classNumber: selection.classNumber,
+  });
+  const pages = paginateObservationGroups(groups);
+  const allGroups = observationGroupsFor(state.analysis.records, {
+    stageName: selection.stageName,
+    classNumber: "__all__",
+  });
+
+  if (pages.length) {
+    const first = pages[0];
+    drawObservationPage(els.observationPreview, first, {
+      schoolName: state.analysis.meta.schoolName,
+      subject: selection.subject || "................",
+      period: selection.period,
+      academicYear: year,
+      logo: state.reportLogo,
+      scale: OBSERVATION_PREVIEW_SCALE,
+    });
+    els.observationPreview.setAttribute(
+      "aria-label",
+      `معاينة كشف الرصد — ${first.group.classLabel}${selection.subject ? ` — ${selection.subject}` : ""}`,
+    );
+    const totalSelected = groups.reduce((sum, group) => sum + group.students.length, 0);
+    els.observationPreviewMeta.textContent = selection.allClasses
+      ? `${formatNumber(allGroups.length)} كشوف · ${studentCountPhrase(totalSelected)} · ${pagesCountPhrase(pages.length)}`
+      : `${first.group.classLabel} · ${studentCountPhrase(first.group.students.length)}`;
+  } else {
+    els.observationPreviewMeta.textContent = "اختر الصف لعرض المعاينة";
+  }
+  updateObservationButtonState();
+}
+
+function updateObservationReportUI() {
+  refreshObservationYear();
+  const analysis = state.analysis;
+  const eligible = Boolean(analysis && analysis.canGenerate && analysis.meta?.schoolName);
+
+  if (!analysis) {
+    els.observationEmpty.hidden = false;
+    els.observationBlocked.hidden = true;
+    els.observationBuilder.hidden = true;
+    els.observationPanel.dataset.state = "locked";
+    els.reportResult.hidden = true;
+    els.observationDownloadBtn.disabled = true;
+    return;
+  }
+
+  els.observationEmpty.hidden = true;
+  if (!eligible) {
+    els.observationBlocked.hidden = false;
+    els.observationBuilder.hidden = true;
+    els.observationPanel.dataset.state = "blocked";
+    els.reportResult.hidden = true;
+    els.observationDownloadBtn.disabled = true;
+    if (!analysis.meta?.schoolName) {
+      els.observationBlockedTitle.textContent = "اسم المدرسة غير موجود";
+      els.observationBlockedText.textContent =
+        "لم نعثر على اسم المدرسة في الورقة الأولى من الملف. تحقّق من التصدير ثم ارفع القاعدة مرة أخرى لتظهر كشوف الرصد.";
+    } else {
+      els.observationBlockedTitle.textContent = "أكمل مراجعة البيانات أولًا";
+      els.observationBlockedText.textContent =
+        "توجد ملاحظات تمنع توليد القاعدة. أصلحها وارفع الملف مرة أخرى، ثم ستتاح كشوف الرصد.";
+    }
+    return;
+  }
+
+  els.observationBlocked.hidden = true;
+  els.observationBuilder.hidden = false;
+  els.observationPanel.dataset.state = "ready";
+  fillObservationStages();
+  els.observationSubject.value = "";
+  els.observationPeriod.value = "";
+  els.observationOtherSubject.value = "";
+  toggleObservationOtherSubject();
+  els.reportResult.hidden = true;
+  refreshObservationPreviewAndButton();
+}
+
+function onObservationSelectionChange({ focusOther = false } = {}) {
+  els.reportResult.hidden = true;
+  toggleObservationOtherSubject({ focus: focusOther });
+  refreshObservationPreviewAndButton();
+}
+
+async function handleObservationDownload(event) {
+  event?.preventDefault();
+  if (state.reportBusy || !state.analysis?.canGenerate || !state.analysis.meta?.schoolName) return;
+
+  const selection = getObservationSelection();
+  if (!selection.subject) {
+    showToast("اختر المادة أولًا لإعداد كشف الرصد.", 3200);
+    els.observationSubject.focus();
+    return;
+  }
+  const groups = observationGroupsFor(state.analysis.records, {
+    stageName: selection.stageName,
+    classNumber: selection.classNumber,
+  });
+  if (!groups.length) {
+    showToast("اختر الصف أولًا لإعداد كشف الرصد.", 3200);
+    els.observationClass.focus();
+    return;
+  }
+  const jsPDFClass = window.jspdf?.jsPDF;
+  if (!jsPDFClass) {
+    showToast("تعذّر تحميل مولّد ملفات PDF. أعد تحميل الصفحة ثم حاول مرة أخرى.", 4200);
+    return;
+  }
+
+  state.reportBusy = true;
+  els.reportResult.hidden = true;
+  els.observationDownloadBtn.classList.add("is-busy");
+  els.changeFileBtn.disabled = true;
+  els.removeFileBtn.disabled = true;
+  updateObservationButtonState();
+  const pages = paginateObservationGroups(groups);
+  els.observationDownloadText.textContent =
+    pages.length > 1 ? `جارٍ تجهيز الصفحة 1 من ${formatNumber(pages.length)}…` : "جارٍ تجهيز كشف الرصد…";
+  announce("جارٍ تجهيز كشف الرصد.");
+  await nextPaint();
+
+  try {
+    const logo = await getObservationLogo();
+    const academicYear = hijriYearFor(new Date());
+    const fileName = observationFileName({
+      stageName: selection.stageName,
+      classLabel: groups[0].classLabel,
+      subject: selection.subject,
+      allClasses: selection.allClasses,
+    });
+    const blob = await createObservationPdf({
+      groups,
+      schoolName: state.analysis.meta.schoolName,
+      subject: selection.subject,
+      period: selection.period,
+      academicYear,
+      logo,
+      jsPDF: jsPDFClass,
+      onProgress: (done, total) => {
+        els.observationDownloadText.textContent =
+          total > 1 ? `جارٍ تجهيز الصفحة ${formatNumber(done)} من ${formatNumber(total)}…` : "جارٍ تجهيز كشف الرصد…";
+      },
+    });
+
+    const url = URL.createObjectURL(blob);
+    state.objectUrls.add(url);
+    triggerDownload(url, fileName);
+
+    const totalStudents = groups.reduce((sum, group) => sum + group.students.length, 0);
+    els.reportResultTitle.textContent = selection.allClasses ? "تم تنزيل كشوف الرصد" : "تم تنزيل كشف الرصد";
+    els.reportResultMeta.textContent = `${fileName} · ${studentCountPhrase(totalStudents)} · ${pagesCountPhrase(
+      pages.length,
+    )} · ${formatBytes(blob.size)}`;
+    els.reportResult.hidden = false;
+    showToast(selection.allClasses ? "بدأ تنزيل كشوف الرصد." : "بدأ تنزيل كشف الرصد.", 3600);
+    announce(
+      `تم تجهيز ${selection.allClasses ? "كشوف الرصد" : "كشف الرصد"} وبدأ تنزيله. ${selection.allClasses ? formatNumber(groups.length) + " كشفًا" : groups[0].classLabel}.`,
+    );
+  } catch (error) {
+    console.error("Could not create observation sheet PDF:", error);
+    showToast("تعذّر تجهيز كشف الرصد. حاول مرة أخرى.", 4400);
+    announce("تعذّر تجهيز كشف الرصد. حاول مرة أخرى.");
+  } finally {
+    state.reportBusy = false;
+    els.observationDownloadBtn.classList.remove("is-busy");
+    els.changeFileBtn.disabled = false;
+    els.removeFileBtn.disabled = false;
+    updateObservationButtonState();
+    els.observationDownloadText.textContent = "تنزيل كشوف الرصد";
+  }
+}
+
+/* --------------------------------------------------------------------------
    Events
    -------------------------------------------------------------------------- */
 
 function boot() {
   els.year.textContent = String(new Date().getFullYear());
   els.reviewTitle.setAttribute("tabindex", "-1");
+  updateObservationReportUI();
 
   if (!window.XLSX || !window.ExcelJS) {
     showFileError(
@@ -968,16 +1351,31 @@ function boot() {
   els.errorRetryBtn.addEventListener("click", () => els.fileInput.click());
   els.loadDemoBtn.addEventListener("click", loadDemoFile);
   els.changeFileBtn.addEventListener("click", () => {
-    if (!state.generating) els.fileInput.click();
+    if (!state.generating && !state.reportBusy) els.fileInput.click();
   });
   els.removeFileBtn.addEventListener("click", () => {
-    if (!state.generating) resetToEmpty();
+    if (!state.generating && !state.reportBusy) resetToEmpty();
   });
 
   els.previewSearch.addEventListener("input", filterPreview);
   els.generateBtn.addEventListener("click", generateCorrectionFile);
   els.downloadAgainBtn.addEventListener("click", downloadAgain);
   els.openPreviewBtn.addEventListener("click", openGeneratedPreview);
+
+  els.observationStage.addEventListener("change", () => {
+    fillObservationClasses(false);
+    onObservationSelectionChange();
+  });
+  els.observationClass.addEventListener("change", () => onObservationSelectionChange());
+  els.observationSubject.addEventListener("change", () => {
+    onObservationSelectionChange({ focusOther: els.observationSubject.value === "__other__" });
+  });
+  els.observationOtherSubject.addEventListener("input", () => {
+    els.reportResult.hidden = true;
+    refreshObservationPreviewAndButton();
+  });
+  els.observationPeriod.addEventListener("change", () => onObservationSelectionChange());
+  els.observationForm.addEventListener("submit", handleObservationDownload);
 
   // Drag anywhere on the page; files are handled locally and never fetched.
   const dragHasFiles = (event) => {
@@ -1043,6 +1441,16 @@ function boot() {
   syncHeader();
 
   window.addEventListener("beforeunload", releaseObjectUrls);
+
+  // Preload the report fonts/logo so the first live preview is immediate.
+  ensureObservationFonts().catch(() => {});
+  getObservationLogo()
+    .then(() => {
+      if (state.analysis && !els.observationBuilder.hidden) refreshObservationPreviewAndButton();
+    })
+    .catch(() => {
+      // The PDF action shows a clear error if the logo remains unavailable.
+    });
 
   // Warm up the fonts so the review and preview feel instant.
   if (document.fonts?.ready) {

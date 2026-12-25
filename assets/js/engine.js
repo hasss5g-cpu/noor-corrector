@@ -11,6 +11,10 @@ export const OUTPUT_SHEET_NAME = "قاعدة التصحيح الآلي";
 export const OUTPUT_HEADERS = ["رقم الطالب", "الاسم", "الصف"];
 
 export const STAGE_ORDER = ["أول متوسط", "ثاني متوسط", "ثالث متوسط"];
+export const EDUCATION_ADMINISTRATION = "الإدارة العامة للتعليم بمنطقة مكة المكرمة";
+export const EDUCATION_UNIT = "وحدة المرحلة المتوسطة";
+export const ACADEMIC_TIME_ZONE = "Asia/Riyadh";
+export const OBSERVATION_ROWS_PER_PAGE = 34;
 
 const STAGE_RULES = [
   { pattern: /^0?7(?:\d{2})?$/, name: "أول متوسط" },
@@ -49,6 +53,129 @@ export function toLatinDigits(value) {
   return String(value ?? "")
     .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+}
+
+/**
+ * Current Hijri year in Umm al-Qura, using the system clock and Riyadh time.
+ * The generated observation sheets read this value at generation time.
+ */
+export function hijriYearFor(date = new Date(), timeZone = ACADEMIC_TIME_ZONE) {
+  const moment = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(moment.getTime())) {
+    throw new RangeError("Invalid date");
+  }
+  try {
+    const formatter = new Intl.DateTimeFormat("en-US-u-ca-islamic-umalqura", {
+      year: "numeric",
+      timeZone,
+    });
+    const yearPart = formatter.formatToParts(moment).find((part) => part.type === "year");
+    const year = Number(toLatinDigits(yearPart?.value || "").replace(/[^\d]/g, ""));
+    if (Number.isFinite(year) && year > 1000) return year;
+  } catch {
+    // Fall through to the arithmetic approximation on engines without Umm al-Qura.
+  }
+  const elapsedDays = (moment.getTime() - Date.UTC(622, 6, 16)) / 86400000;
+  return Math.floor(elapsedDays / 354.367) + 1;
+}
+
+/**
+ * Read the school name from Sheet1. The normal Noor export has a label such as
+ * "اسم المدرسة" with its value in the next cell to the right; inline "label:
+ * value" and a value directly below the label are also tolerated.
+ */
+export function extractSchoolInfo(rows) {
+  if (!Array.isArray(rows)) return { schoolName: "" };
+  const needle = "اسمالمدرسه";
+
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+    const row = rows[rowIndex] || [];
+    for (let columnIndex = 0; columnIndex < row.length; columnIndex += 1) {
+      const raw = asText(row[columnIndex]).replace(INVISIBLE_CHARS, " ").trim();
+      if (!raw) continue;
+      const key = headerMatchKey(raw);
+      let value = "";
+
+      if (key === needle) {
+        for (let k = columnIndex + 1; k < row.length; k += 1) {
+          const candidate = asText(row[k]).replace(INVISIBLE_CHARS, " ").replace(/\s+/gu, " ").trim();
+          if (candidate) {
+            value = candidate;
+            break;
+          }
+        }
+        if (!value) {
+          for (let r = rowIndex + 1; r < Math.min(rows.length, rowIndex + 4); r += 1) {
+            const below = rows[r]?.[columnIndex];
+            const candidate = asText(below).replace(INVISIBLE_CHARS, " ").replace(/\s+/gu, " ").trim();
+            if (candidate) {
+              value = candidate;
+              break;
+            }
+          }
+        }
+      } else if (key.startsWith(needle) && /[:：]/.test(raw)) {
+        const inline = raw.split(/[:：]/).slice(1).join(":");
+        value = inline.replace(INVISIBLE_CHARS, " ").replace(/\s+/gu, " ").trim();
+      }
+
+      if (value) return { schoolName: value };
+    }
+  }
+
+  return { schoolName: "" };
+}
+
+/**
+ * Build the roster groups for observation sheets. Students keep their base
+ * order; groups follow the first occurrence of each class in the base.
+ * `classNumber === "__all__"` returns every class in the selected stage.
+ */
+export function observationGroupsFor(records, { stageName, classNumber = "__all__" }) {
+  const stageRecords = (records || []).filter((record) => record.stageName === stageName);
+  const classOrder = [];
+  for (const record of stageRecords) {
+    if (!classOrder.includes(record.classNumber)) classOrder.push(record.classNumber);
+  }
+  const selected =
+    classNumber === "__all__" || classNumber === undefined || classNumber === null
+      ? classOrder
+      : [String(classNumber)];
+
+  return selected
+    .map((number) => {
+      const students = stageRecords.filter((record) => record.classNumber === String(number));
+      return {
+        stageName,
+        classNumber: String(number),
+        classLabel: students[0]?.classLabel || `${stageName} - ${number}`,
+        students,
+      };
+    })
+    .filter((group) => group.students.length > 0);
+}
+
+/** A conservative file-name fragment for generated PDF names. */
+export function safeFileNamePart(value, fallback = "") {
+  const cleaned = asText(value)
+    .replace(INVISIBLE_CHARS, " ")
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/[\\/:*?"<>|]/g, " - ")
+    .replace(/\s+/gu, " ")
+    .replace(/\s*-\s*/g, " - ")
+    .replace(/(?:\s*-\s*){2,}/g, " - ")
+    .replace(/^[\s.-]+|[\s.-]+$/g, "")
+    .trim();
+  return (cleaned || fallback).slice(0, 70);
+}
+
+export function observationFileName({ stageName, classLabel = "", subject, allClasses = false }) {
+  const safeSubject = safeFileNamePart(subject, "مادة");
+  const safeStage = safeFileNamePart(stageName, "مرحلة");
+  const safeClass = safeFileNamePart(classLabel, "صف");
+  return allClasses
+    ? `كشوف الرصد - ${safeStage} - ${safeSubject}.pdf`
+    : `كشف الرصد - ${safeClass} - ${safeSubject}.pdf`;
 }
 
 /** A comparison-only key: it never changes the value written to the output. */
@@ -490,6 +617,7 @@ export function parseGuidanceRows(rows, options = {}) {
       sheetCount: options.sheetCount ?? null,
       sheetNames,
       usedSheetName: options.usedSheetName ?? sheetNames[1] ?? null,
+      schoolName: options.schoolName ?? "",
       headerSourceRow,
       standardHeaderRow: headerSourceRow === 4,
       dataRowsSeen,
@@ -559,14 +687,43 @@ export function analyzeWorkbook(input, XLSX) {
     ]);
   }
 
-  return parseGuidanceRows(rows, {
+  let schoolName = "";
+  const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+  if (firstSheet && firstSheet["!ref"]) {
+    try {
+      const firstRows = XLSX.utils.sheet_to_json(firstSheet, {
+        header: 1,
+        raw: false,
+        defval: "",
+        blankrows: true,
+      });
+      schoolName = extractSchoolInfo(firstRows).schoolName;
+    } catch {
+      schoolName = "";
+    }
+  }
+
+  const result = parseGuidanceRows(rows, {
     headerRowIndex: header.index,
     columns: header.columns,
     firstSourceRow: range.s.r + 1,
     sheetCount: workbook.SheetNames.length,
     sheetNames: workbook.SheetNames,
     usedSheetName,
+    schoolName,
   });
+
+  if (!schoolName) {
+    result.warnings.push({
+      code: "missing_school_name",
+      severity: "warning",
+      row: null,
+      message: "لم يُعثر على اسم المدرسة في الورقة الأولى؛ سيبقى اسم المدرسة فارغًا في كشوف الرصد.",
+    });
+    result.stats.warningCount = result.warnings.length;
+  }
+
+  return result;
 }
 
 function applySolidFill(cell, argb) {
