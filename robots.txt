@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hasss5g-cpu.github.io/noor-corrector/sitemap.xml

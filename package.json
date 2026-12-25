@@ -1,0 +1,12 @@
+{
+  "name": "noor-corrector",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "عُبور — تحويل قاعدة الإرشاد من نور إلى قاعدة التصحيح الآلي لريمارك، داخل المتصفح.",
+  "scripts": {
+    "test": "node --test tests/engine.test.mjs",
+    "serve": "node scripts/serve.mjs"
+  },
+  "license": "MIT"
+}

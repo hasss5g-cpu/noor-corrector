@@ -1,0 +1,366 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import {
+  GuidanceInputError,
+  OUTPUT_FILENAME,
+  OUTPUT_HEADERS,
+  OUTPUT_SHEET_NAME,
+  analyzeWorkbook,
+  buildCorrectionWorkbook,
+  cleanClassNumber,
+  cleanStudentId,
+  cleanStudentName,
+  findHeaderRow,
+  parseGuidanceRows,
+  stageNameFromCode,
+  toLatinDigits,
+} from "../assets/js/engine.js";
+
+const require = createRequire(import.meta.url);
+const XLSX = require("../vendor/xlsx.full.min.js");
+const ExcelJS = require("../vendor/exceljs.min.js");
+
+const HEADERS = ["الجوال", "الفصل", "رقم الصف", "اسم الطالب", "رقم الطالب"];
+
+function aoa(headers = HEADERS, records = []) {
+  return [
+    ["", "", "", "", ""],
+    ["", "", "", "", ""],
+    ["", "Student  Info Table", "", "", ""],
+    headers,
+    ...records.map((record) => ["", record.classNo, record.stage, record.name, record.studentId]),
+  ];
+}
+
+function makeXlsxWorkbook(rows, options = {}) {
+  const workbook = XLSX.utils.book_new();
+  const first = XLSX.utils.aoa_to_sheet([["School Info"], ["اسم المدرسة", "مدرسة اختبار"]]);
+  const second = XLSX.utils.aoa_to_sheet(rows, { cellDates: false });
+  const third = XLSX.utils.aoa_to_sheet([[""]]);
+  XLSX.utils.book_append_sheet(workbook, first, "Sheet1");
+  XLSX.utils.book_append_sheet(workbook, second, "Sheet2");
+  if (options.withThird !== false) XLSX.utils.book_append_sheet(workbook, third, "Sheet3");
+  return XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+}
+
+/* --------------------------------------------------------------------------
+   Stage and class normalisation
+   -------------------------------------------------------------------------- */
+
+test("toLatinDigits converts Arabic-Indic and Extended Arabic-Indic digits", () => {
+  assert.equal(toLatinDigits("٠١٢٣٤٥٦٧٨٩"), "0123456789");
+  assert.equal(toLatinDigits("۰۱۲۳۴۵۶۷۸۹"), "0123456789");
+  assert.equal(toLatinDigits("رقم ١٢٣"), "رقم 123");
+});
+
+test("stageNameFromCode accepts both 0720/0730 style codes", () => {
+  for (const code of ["0720", "0730", "720", "730", "07", "0700", "٠٧٢٠"]) {
+    assert.equal(stageNameFromCode(code), "أول متوسط", `first stage code: ${code}`);
+  }
+  for (const code of ["0820", "0830", "820", "830", "08", "٠٨٢٠"]) {
+    assert.equal(stageNameFromCode(code), "ثاني متوسط", `second stage code: ${code}`);
+  }
+  for (const code of ["0920", "0930", "920", "930", "09", "٠٩٢٠"]) {
+    assert.equal(stageNameFromCode(code), "ثالث متوسط", `third stage code: ${code}`);
+  }
+  assert.equal(stageNameFromCode("0730.0"), "أول متوسط");
+  for (const code of ["", "0620", "1020", "abc", "07x0"]) {
+    assert.equal(stageNameFromCode(code), null, `unknown stage code: ${code}`);
+  }
+});
+
+test("class and student-id cleanup is conservative", () => {
+  assert.equal(cleanClassNumber(" ١ "), "1");
+  assert.equal(cleanClassNumber("08.0"), "08");
+  assert.equal(cleanClassNumber(""), "");
+  assert.equal(cleanStudentId(" ٠٠٨٥٨٣٦٢ "), "00858362");
+  assert.equal(cleanStudentId("11/127592"), "11/127592");
+  assert.equal(cleanStudentId("127581marh"), "127581marh");
+});
+
+/* --------------------------------------------------------------------------
+   Name engine
+   -------------------------------------------------------------------------- */
+
+test("cleanStudentName trims, collapses spaces, removes connectors and hyphens", () => {
+  const result = cleanStudentName("  امجاد   بنت حسن بن زايد - الفهمي  ");
+  assert.equal(result.name, "امجاد حسن زايد الفهمي");
+  assert.equal(result.componentCount, 4);
+  assert.equal(result.removedConnectors, 2);
+  assert.equal(result.hadHyphen, true);
+});
+
+test("connectors are removed only as whole words", () => {
+  assert.equal(cleanStudentName("بندر بن بنان").name, "بندر بنان");
+  assert.equal(cleanStudentName("محمد بِنْ علي").name, "محمد علي");
+  assert.equal(cleanStudentName("محمد ابن علي").name, "محمد علي");
+  assert.equal(cleanStudentName("محمد ابنة علي").name, "محمد علي");
+  assert.equal(cleanStudentName("محمد أبنت علي").name, "محمد أبنت علي");
+});
+
+test("all dash-like marks and underscores are removed to word boundaries", () => {
+  assert.equal(cleanStudentName("نورة -- محمد _ بنت - علي").name, "نورة محمد علي");
+  assert.equal(cleanStudentName("نورة ـ محمد").name, "نورة محمد");
+  assert.equal(cleanStudentName("محمد-علي-حسن-فهد").name, "محمد علي حسن فهد");
+});
+
+test("four-part name keeps first, father, grandfather and last surname", () => {
+  const result = cleanStudentName("تاله طلال شبير أحمد كالو");
+  assert.equal(result.name, "تاله طلال شبير كالو");
+  assert.equal(result.originalComponentCount, 5);
+  assert.equal(result.componentCount, 4);
+});
+
+test("spaced عبد compounds count as one name component and stay intact", () => {
+  const first = cleanStudentName("عبد الوهاب محمد علي القحطاني");
+  assert.equal(first.name, "عبد الوهاب محمد علي القحطاني");
+  assert.equal(first.componentCount, 4);
+
+  const nested = cleanStudentName("نورة بنت محمد بن عبد الله - الشهري");
+  assert.equal(nested.name, "نورة محمد عبد الله الشهري");
+  assert.equal(nested.componentCount, 4);
+
+  const father = cleanStudentName("أرام بنت عبد الرحمن بن مسفر الزهراني");
+  assert.equal(father.name, "أرام عبد الرحمن مسفر الزهراني");
+  assert.equal(father.componentCount, 4);
+
+  const attached = cleanStudentName("عبدالرحمن عبدالعزيز محمد الشهري");
+  assert.equal(attached.name, "عبدالرحمن عبدالعزيز محمد الشهري");
+  assert.equal(attached.componentCount, 4);
+});
+
+test("other Arabic compound names are counted as one component", () => {
+  assert.equal(cleanStudentName("عهد بنت ضيف الله بن محمد خبراني").name, "عهد ضيف الله محمد خبراني");
+  assert.equal(cleanStudentName("غزل بنت علي بن محي الدين مليباري").name, "غزل علي محي الدين مليباري");
+  assert.equal(cleanStudentName("ولاء احمد موتان آل ياسين").name, "ولاء احمد موتان آل ياسين");
+  assert.equal(cleanStudentName("فاطمة محمد أبو بكر الصديق").name, "فاطمة محمد أبو بكر الصديق");
+  assert.equal(cleanStudentName("وصايف حامد حسين ذوي شنبر الشنبري").name, "وصايف حامد حسين الشنبري");
+  assert.equal(cleanStudentName("ايلاف ابراهيم نور الاسلام محمد").name, "ايلاف ابراهيم نور الاسلام محمد");
+});
+
+test("more-than-four compound names keep the first three and the final surname", () => {
+  const result = cleanStudentName("نورة فاطمة بنت عبد الله بن محمد بن سعد - الشهري");
+  assert.equal(result.name, "نورة فاطمة عبد الله الشهري");
+  assert.equal(result.componentCount, 4);
+  assert.ok(result.originalComponentCount > 4);
+});
+
+test("repeated or missing connectors never consume a name slot", () => {
+  assert.equal(cleanStudentName("ريماس صالح بن بن معوض القارحي").name, "ريماس صالح معوض القارحي");
+  assert.equal(cleanStudentName("عبدالله محمد علي").componentCount, 3);
+  assert.equal(cleanStudentName("عبدالله محمد علي").name, "عبدالله محمد علي");
+});
+
+test("short names stay short and report their real component count", () => {
+  const three = cleanStudentName("شروق عبدالله عثمان");
+  assert.equal(three.name, "شروق عبدالله عثمان");
+  assert.equal(three.componentCount, 3);
+
+  const two = cleanStudentName("WAFA - - ABDULHAFIZ");
+  assert.equal(two.name, "WAFA ABDULHAFIZ");
+  assert.equal(two.componentCount, 2);
+
+  assert.equal(cleanStudentName("").name, "");
+  assert.equal(cleanStudentName(" -- بن ").name, "");
+});
+
+/* --------------------------------------------------------------------------
+   Header discovery and row analysis
+   -------------------------------------------------------------------------- */
+
+test("findHeaderRow locates the standard fourth row and tolerates a shifted header", () => {
+  const standard = aoa();
+  const found = findHeaderRow(standard);
+  assert.equal(found.index, 3);
+  assert.deepEqual(Object.keys(found.columns).sort(), ["classNo", "name", "stage", "studentId"]);
+
+  const shifted = [["ملف تجريبي"], ...standard];
+  const foundShifted = findHeaderRow(shifted);
+  assert.equal(foundShifted.index, 4);
+  assert.equal(foundShifted.matched, 4);
+});
+
+test("parseGuidanceRows maps each student and keeps exact ID text", () => {
+  const rows = aoa(HEADERS, [
+    { classNo: "1", stage: "0730", name: "  امجاد بنت حسن بن زايد الفهمي ", studentId: "1171443383" },
+    { classNo: "٢", stage: "0820", name: "نورة بنت محمد بن عبد الله - الشهري", studentId: "0012345678" },
+    { classNo: "4", stage: "0930", name: "عبد الرحمن خالد فهد الزهراني", studentId: "9000000004" },
+  ]);
+  const result = parseGuidanceRows(rows, { headerRowIndex: 3, columns: { studentId: 4, name: 3, stage: 2, classNo: 1 }, sheetCount: 3 });
+
+  assert.equal(result.canGenerate, true);
+  assert.equal(result.blockingIssues.length, 0);
+  assert.equal(result.records.length, 3);
+  assert.deepEqual(
+    result.records.map((record) => record.name),
+    ["امجاد حسن زايد الفهمي", "نورة محمد عبد الله الشهري", "عبد الرحمن خالد فهد الزهراني"],
+  );
+  assert.deepEqual(
+    result.records.map((record) => record.classLabel),
+    ["أول متوسط - 1", "ثاني متوسط - 2", "ثالث متوسط - 4"],
+  );
+  assert.equal(result.records[1].studentId, "0012345678");
+  assert.equal(result.warnings.filter((warning) => warning.code === "atypical_student_id").length, 0);
+  assert.equal(result.warnings.filter((warning) => warning.code === "short_name").length, 0);
+  assert.equal(result.stats.total, 3);
+  assert.equal(result.stats.classes, 3);
+  assert.equal(result.stats.stages, 3);
+  assert.deepEqual(result.stats.stageCounts, { "أول متوسط": 1, "ثاني متوسط": 1, "ثالث متوسط": 1 });
+});
+
+test("blank rows are skipped without becoming warnings", () => {
+  const rows = aoa(HEADERS, [
+    { classNo: "1", stage: "0730", name: "نورة محمد علي الشهري", studentId: "1000000001" },
+    { classNo: "", stage: "", name: "", studentId: "" },
+    { classNo: "2", stage: "0730", name: "ليان أحمد سعد القحطاني", studentId: "1000000002" },
+  ]);
+  const result = parseGuidanceRows(rows, { headerRowIndex: 3, columns: { studentId: 4, name: 3, stage: 2, classNo: 1 }, sheetCount: 3 });
+  assert.equal(result.records.length, 2);
+  assert.equal(result.meta.blankRowsSkipped, 1);
+  assert.equal(result.stats.warningCount, 0);
+  assert.equal(result.meta.dataRowsSeen, 2);
+});
+
+test("atypical IDs and short names are warnings and never silently changed", () => {
+  const rows = aoa(HEADERS, [
+    { classNo: "1", stage: "0730", name: "شروق عبدالله عثمان", studentId: "11/127592" },
+    { classNo: "2", stage: "0730", name: "نورة محمد علي الشهري", studentId: "1000000002" },
+  ]);
+  const result = parseGuidanceRows(rows, { headerRowIndex: 3, columns: { studentId: 4, name: 3, stage: 2, classNo: 1 }, sheetCount: 3 });
+  assert.equal(result.canGenerate, true);
+  assert.equal(result.records[0].studentId, "11/127592");
+  assert.equal(result.records[0].name, "شروق عبدالله عثمان");
+  assert.equal(result.warnings.length, 2);
+  assert.deepEqual(result.warnings.map((warning) => warning.code).sort(), ["atypical_student_id", "short_name"]);
+  assert.equal(result.stats.warningCount, 2);
+});
+
+test("missing fields and unknown stages are blocking, not dropped", () => {
+  const rows = aoa(HEADERS, [
+    { classNo: "1", stage: "0730", name: "", studentId: "1000000001" },
+    { classNo: "1", stage: "9999", name: "نورة محمد علي الشهري", studentId: "1000000002" },
+    { classNo: "", stage: "0820", name: "ليان أحمد سعد القحطاني", studentId: "1000000003" },
+    { classNo: "1", stage: "0730", name: "سارة محمد أحمد الزهراني", studentId: "1000000004" },
+  ]);
+  const result = parseGuidanceRows(rows, { headerRowIndex: 3, columns: { studentId: 4, name: 3, stage: 2, classNo: 1 }, sheetCount: 3 });
+  assert.equal(result.canGenerate, false);
+  const codes = result.blockingIssues.map((item) => item.code);
+  assert.ok(codes.includes("missing_name"));
+  assert.ok(codes.includes("unknown_stage"));
+  assert.ok(codes.includes("missing_class"));
+  assert.equal(result.records.length, 1);
+  assert.equal(result.records[0].studentId, "1000000004");
+  assert.equal(result.meta.dataRowsSeen, 4);
+});
+
+test("duplicate student numbers block generation", () => {
+  const rows = aoa(HEADERS, [
+    { classNo: "1", stage: "0730", name: "نورة محمد علي الشهري", studentId: "1000000001" },
+    { classNo: "2", stage: "0730", name: "ليان أحمد سعد القحطاني", studentId: "1000000001" },
+  ]);
+  const result = parseGuidanceRows(rows, { headerRowIndex: 3, columns: { studentId: 4, name: 3, stage: 2, classNo: 1 }, sheetCount: 3 });
+  assert.equal(result.canGenerate, false);
+  assert.equal(result.blockingIssues[0].code, "duplicate_student_id");
+  assert.deepEqual(result.blockingIssues[0].rows, [5, 6]);
+});
+
+test("fewer than three sheets and a shifted header are non-blocking notes", () => {
+  const rows = [HEADERS, ["", "1", "0730", "نورة محمد علي الشهري", "1000000001"]];
+  const result = parseGuidanceRows(rows, { sheetCount: 2, sheetNames: ["Sheet1", "Sheet2"] });
+  assert.equal(result.canGenerate, true);
+  const codes = result.warnings.map((item) => item.code);
+  assert.ok(codes.includes("sheet_count"));
+  assert.ok(codes.includes("header_offset"));
+  assert.equal(result.meta.headerSourceRow, 1);
+});
+
+test("no data rows is a blocking issue", () => {
+  const result = parseGuidanceRows(aoa(), { headerRowIndex: 3, columns: { studentId: 4, name: 3, stage: 2, classNo: 1 }, sheetCount: 3 });
+  assert.equal(result.canGenerate, false);
+  assert.equal(result.blockingIssues[0].code, "no_data_rows");
+});
+
+/* --------------------------------------------------------------------------
+   Workbook-level integration (SheetJS in, ExcelJS out)
+   -------------------------------------------------------------------------- */
+
+test("analyzeWorkbook reads an XLSX, takes the second sheet, and applies 0720/0820/0920", () => {
+  const buffer = makeXlsxWorkbook(
+    aoa(HEADERS, [
+      { classNo: "1", stage: "0720", name: "نورة بنت محمد بن عبد الله - الشهري", studentId: "1000000001" },
+      { classNo: "2", stage: "0820", name: "ليان أحمد عبدالرحمن القحطاني", studentId: "1000000002" },
+      { classNo: "4", stage: "0920", name: "عبد الرحمن خالد فهد الزهراني", studentId: "1000000003" },
+    ]),
+  );
+  const result = analyzeWorkbook(buffer, XLSX);
+  assert.equal(result.records.length, 3);
+  assert.equal(result.meta.usedSheetName, "Sheet2");
+  assert.deepEqual(result.records.map((record) => record.classLabel), ["أول متوسط - 1", "ثاني متوسط - 2", "ثالث متوسط - 4"]);
+  assert.equal(result.meta.standardHeaderRow, true);
+  assert.equal(result.blockingIssues.length, 0);
+});
+
+test("analyzeWorkbook rejects corrupt, one-sheet and header-poor files with GuidanceInputError", () => {
+  assert.throws(
+    () => analyzeWorkbook(Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8]), XLSX),
+    (error) => error instanceof GuidanceInputError && /Excel/.test(error.message),
+  );
+
+  const oneSheet = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(oneSheet, XLSX.utils.aoa_to_sheet([["x"]]), "Sheet1");
+  const oneSheetBuffer = XLSX.write(oneSheet, { type: "buffer", bookType: "xlsx" });
+  assert.throws(
+    () => analyzeWorkbook(oneSheetBuffer, XLSX),
+    (error) => error instanceof GuidanceInputError && /الورقة الثانية/.test(error.message),
+  );
+
+  const badHeaders = makeXlsxWorkbook([["x", "y"], ["", "اسم الطالب"], ["", "نورة محمد علي الشهري"]]);
+  assert.throws(
+    () => analyzeWorkbook(badHeaders, XLSX),
+    (error) => error instanceof GuidanceInputError && /عناوين|الأعمدة/.test(error.message),
+  );
+});
+
+test("buildCorrectionWorkbook writes one styled RTL sheet with the exact requested columns", async () => {
+  const records = [
+    { studentId: "0012345678", name: "نورة محمد عبد الله الشهري", classLabel: "أول متوسط - 1", stageName: "أول متوسط" },
+    { studentId: "1000000002", name: "ليان أحمد عبدالرحمن القحطاني", classLabel: "ثاني متوسط - 2", stageName: "ثاني متوسط" },
+    { studentId: "11/127592", name: "شروق عبدالله عثمان", classLabel: "ثالث متوسط - 4", stageName: "ثالث متوسط" },
+  ];
+  const bytes = await buildCorrectionWorkbook(records, ExcelJS, { now: new Date("2026-01-01T00:00:00Z") });
+  assert.ok(bytes instanceof Uint8Array);
+  assert.ok(bytes.byteLength > 5000);
+
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(Buffer.from(bytes));
+  assert.equal(workbook.worksheets.length, 1);
+  const sheet = workbook.worksheets[0];
+  assert.equal(sheet.name, OUTPUT_SHEET_NAME);
+  assert.equal(sheet.views[0].rightToLeft, true);
+  assert.equal(sheet.views[0].state, "frozen");
+  assert.equal(sheet.views[0].ySplit, 1);
+  assert.equal(String(sheet.autoFilter), `A1:C${records.length + 1}`);
+  assert.equal(sheet.columns[0].width, 19);
+  assert.equal(sheet.columns[1].width, 44);
+  assert.equal(sheet.columns[2].width, 23);
+  assert.deepEqual(OUTPUT_HEADERS, ["رقم الطالب", "الاسم", "الصف"]);
+
+  for (let row = 1; row <= 4; row += 1) {
+    assert.equal(sheet.getRow(row).cellCount, 3);
+  }
+  assert.deepEqual(sheet.getRow(1).values.slice(1), OUTPUT_HEADERS);
+  assert.equal(sheet.getRow(1).getCell(1).fill.fgColor.argb, "FF123D33");
+  assert.equal(sheet.getRow(1).getCell(1).font.bold, true);
+  assert.equal(sheet.getRow(2).getCell(1).value, "0012345678");
+  assert.equal(sheet.getRow(2).getCell(1).numFmt, "@");
+  assert.equal(sheet.getRow(2).getCell(2).value, "نورة محمد عبد الله الشهري");
+  assert.equal(sheet.getRow(2).getCell(3).value, "أول متوسط - 1");
+  assert.equal(sheet.getRow(4).getCell(1).value, "11/127592");
+  assert.equal(sheet.getRow(4).getCell(2).value, "شروق عبدالله عثمان");
+  assert.equal(sheet.rowCount, 4);
+});
+
+test("output filename is the Arabic base name requested by the user", () => {
+  assert.equal(OUTPUT_FILENAME, "قاعدة التصحيح الآلي.xlsx");
+});

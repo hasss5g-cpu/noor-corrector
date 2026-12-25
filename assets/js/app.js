@@ -1,0 +1,1053 @@
+import {
+  OUTPUT_FILENAME,
+  STAGE_ORDER,
+  GuidanceInputError,
+  analyzeWorkbook,
+  buildCorrectionWorkbook,
+  nameMatchKey,
+} from "./engine.js";
+
+const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const NUMBER_FORMAT = new Intl.NumberFormat("ar-SA-u-nu-latn");
+const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+const els = {
+  header: $(".site-header"),
+  workspace: $("#workspace"),
+  uploadView: $("#uploadView"),
+  reviewView: $("#reviewView"),
+  reviewTitle: $("#reviewTitle"),
+  fileInput: $("#fileInput"),
+  dropzone: $("#dropzone"),
+  dropTitle: $("#dropTitle"),
+  dropSubtitle: $("#dropSubtitle"),
+  errorBox: $("#errorBox"),
+  errorTitle: $("#errorTitle"),
+  errorSummary: $("#errorSummary"),
+  errorDetails: $("#errorDetails"),
+  errorRetryBtn: $("#errorRetryBtn"),
+  loadDemoBtn: $("#loadDemoBtn"),
+  loadDemoText: $("#loadDemoText"),
+  fileExt: $(".file-ticket__ext"),
+  fileName: $("#fileName"),
+  fileMeta: $("#fileMeta"),
+  changeFileBtn: $("#changeFileBtn"),
+  removeFileBtn: $("#removeFileBtn"),
+  blockingBox: $("#blockingBox"),
+  blockingTitle: $("#blockingTitle"),
+  blockingSummary: $("#blockingSummary"),
+  blockingList: $("#blockingList"),
+  warningsStat: $("#warningsStat"),
+  statWarningsLabel: $("#statWarningsLabel"),
+  statWarningsHint: $("#statWarningsHint"),
+  statStudents: $("#statStudents"),
+  statClasses: $("#statClasses"),
+  statStages: $("#statStages"),
+  statWarnings: $("#statWarnings"),
+  distributionBars: $("#distributionBars"),
+  warningsCard: $("#warningsCard"),
+  warningsDetails: $("#warningsDetails"),
+  warningCount: $("#warningCount"),
+  warningGroups: $("#warningGroups"),
+  cleanState: $("#cleanState"),
+  previewBody: $("#previewBody"),
+  previewTable: $(".preview-table"),
+  previewSearch: $("#previewSearch"),
+  previewCount: $("#previewCount"),
+  noResults: $("#noResults"),
+  generateSummary: $("#generateSummary"),
+  generateCard: $(".generate-card"),
+  generateTitle: $("#generateTitle"),
+  generateDescription: $("#generateDescription"),
+  generateNote: $("#generateNote"),
+  generateBtn: $("#generateBtn"),
+  generateBtnText: $("#generateBtnText"),
+  resultBox: $("#resultBox"),
+  resultMeta: $("#resultMeta"),
+  downloadAgainBtn: $("#downloadAgainBtn"),
+  openPreviewBtn: $("#openPreviewBtn"),
+  toast: $("#toast"),
+  liveRegion: $("#liveRegion"),
+  year: $("#year"),
+};
+
+const DEFAULT_DROP = {
+  title: els.dropTitle.textContent,
+  subtitle: els.dropSubtitle.innerHTML,
+};
+
+const state = {
+  reading: false,
+  generating: false,
+  demoLoading: false,
+  file: null,
+  analysis: null,
+  generated: null,
+  previewRows: [],
+  objectUrls: new Set(),
+  dragDepth: 0,
+};
+
+let toastTimer = null;
+
+/* --------------------------------------------------------------------------
+   Small DOM & formatting helpers
+   -------------------------------------------------------------------------- */
+
+function formatNumber(value) {
+  return NUMBER_FORMAT.format(value);
+}
+
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 بايت";
+  if (bytes < 1024) return `${formatNumber(bytes)} بايت`;
+  if (bytes < 1024 * 1024) {
+    return `${new Intl.NumberFormat("ar-SA-u-nu-latn", { maximumFractionDigits: 1 }).format(bytes / 1024)} ك.ب`;
+  }
+  return `${new Intl.NumberFormat("ar-SA-u-nu-latn", { maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))} م.ب`;
+}
+
+function formatGeneratedTime(date) {
+  try {
+    return new Intl.DateTimeFormat("ar-SA-u-nu-latn", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(date);
+  } catch {
+    return date.toISOString();
+  }
+}
+
+function formatDateTimeLong(date) {
+  try {
+    return new Intl.DateTimeFormat("ar-SA-u-nu-latn", {
+      dateStyle: "long",
+      timeStyle: "short",
+    }).format(date);
+  } catch {
+    return date.toISOString();
+  }
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => {
+    return {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    }[character];
+  });
+}
+
+function nextPaint() {
+  return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+}
+
+function announce(message) {
+  els.liveRegion.textContent = "";
+  window.setTimeout(() => {
+    els.liveRegion.textContent = message;
+  }, 30);
+}
+
+function showToast(message, duration = 3400) {
+  window.clearTimeout(toastTimer);
+  els.toast.textContent = message;
+  els.toast.hidden = false;
+  requestAnimationFrame(() => els.toast.classList.add("is-visible"));
+  toastTimer = window.setTimeout(() => {
+    els.toast.classList.remove("is-visible");
+    window.setTimeout(() => {
+      if (!els.toast.classList.contains("is-visible")) els.toast.hidden = true;
+    }, 230);
+  }, duration);
+}
+
+function setWorkspaceBusy(busy) {
+  els.workspace.setAttribute("aria-busy", busy ? "true" : "false");
+}
+
+function setStepper(stage) {
+  const active = stage === "done" ? null : stage;
+  const done = stage === 1 ? [] : stage === 2 ? [1] : [1, 2];
+  for (const item of $$(".stepper__item", els.workspace)) {
+    const number = Number(item.dataset.step);
+    item.classList.toggle("is-active", number === active);
+    item.classList.toggle("is-done", done.includes(number));
+  }
+}
+
+function releaseObjectUrls() {
+  for (const url of state.objectUrls) URL.revokeObjectURL(url);
+  state.objectUrls.clear();
+}
+
+function triggerDownload(url, filename) {
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.rel = "noopener";
+  anchor.hidden = true;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+}
+
+/* --------------------------------------------------------------------------
+   Dropzone, error and loading states
+   -------------------------------------------------------------------------- */
+
+function setDropLoading(loading) {
+  els.dropzone.classList.toggle("is-loading", loading);
+  els.dropzone.disabled = loading;
+  if (loading) {
+    els.dropTitle.textContent = "جارٍ قراءة قاعدة الإرشاد…";
+    els.dropSubtitle.textContent = "لحظات قليلة، تتم المعالجة على جهازك.";
+  } else {
+    els.dropTitle.textContent = DEFAULT_DROP.title;
+    els.dropSubtitle.innerHTML = DEFAULT_DROP.subtitle;
+  }
+}
+
+function hideErrorBox() {
+  els.errorBox.hidden = true;
+  els.errorSummary.textContent = "";
+  els.errorDetails.replaceChildren();
+}
+
+function showFileError(title, summary, details = []) {
+  els.errorTitle.textContent = title;
+  els.errorSummary.textContent = summary;
+  els.errorDetails.replaceChildren(
+    ...details.map((detail) => {
+      const item = document.createElement("li");
+      item.textContent = detail;
+      return item;
+    }),
+  );
+  els.errorBox.hidden = false;
+  els.errorBox.scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth", block: "nearest" });
+  els.errorRetryBtn.focus({ preventScroll: true });
+  announce(`${title}. ${summary}`);
+}
+
+function hideBlockingBox() {
+  els.blockingBox.hidden = true;
+  delete els.blockingBox.dataset.kind;
+  els.blockingSummary.textContent = "";
+  els.blockingList.replaceChildren();
+}
+
+function enterUploadAttempt() {
+  releaseObjectUrls();
+  state.file = null;
+  state.analysis = null;
+  state.generated = null;
+  state.previewRows = [];
+
+  els.uploadView.hidden = false;
+  els.reviewView.hidden = true;
+  els.workspace.dataset.view = "empty";
+  els.resultBox.hidden = true;
+  els.generateCard.classList.remove("is-busy");
+  els.generateBtn.disabled = false;
+  els.generateBtnText.textContent = "توليد القاعدة وتنزيلها";
+  els.previewSearch.value = "";
+  els.previewBody.replaceChildren();
+  hideErrorBox();
+  hideBlockingBox();
+  setStepper(1);
+  setDropLoading(false);
+}
+
+function resetToEmpty({ focusDropzone = true } = {}) {
+  enterUploadAttempt();
+  els.fileInput.value = "";
+  setWorkspaceBusy(false);
+  announce("تمت إزالة الملف. يمكنك رفع قاعدة إرشاد جديدة.");
+  if (focusDropzone) els.dropzone.focus({ preventScroll: true });
+}
+
+/* --------------------------------------------------------------------------
+   Analysis review
+   -------------------------------------------------------------------------- */
+
+function renderWarnings(analysis) {
+  const warnings = analysis.warnings;
+  const count = warnings.length;
+  els.warningCount.textContent = formatNumber(count);
+  els.warningsDetails.open = false;
+  els.warningsDetails.hidden = count === 0;
+  els.cleanState.hidden = count !== 0;
+  els.warningsCard.classList.toggle("warnings-card--clean", count === 0);
+  els.warningGroups.replaceChildren();
+
+  if (!count) return;
+
+  const meta = {
+    atypical_student_id: {
+      title: "أرقام طلاب غير قياسية",
+      description: "ليست عشرة أرقام. حُفظت كما وردت في الملف دون تعديل أو تخمين.",
+    },
+    short_name: {
+      title: "أسماء أقل من أربعة مكوّنات",
+      description: "بقيت كما هي دون إضافة أسماء من عندنا.",
+    },
+    sheet_count: {
+      title: "عدد الأوراق غير معتاد",
+      description: "الملف القياسي يحتوي على ثلاث أوراق، واستخدمنا الورقة الثانية فقط.",
+    },
+    header_offset: {
+      title: "موضع مختلف لصف العناوين",
+      description: "تم العثور على العناوين تلقائيًا بدل الاعتماد على الصف الرابع.",
+    },
+  };
+  const order = ["atypical_student_id", "short_name", "sheet_count", "header_offset"];
+  const grouped = new Map();
+  for (const warning of warnings) {
+    const list = grouped.get(warning.code) || [];
+    list.push(warning);
+    grouped.set(warning.code, list);
+  }
+  const codes = [
+    ...order.filter((code) => grouped.has(code)),
+    ...Array.from(grouped.keys()).filter((code) => !order.includes(code)),
+  ];
+
+  for (const code of codes) {
+    const items = grouped.get(code);
+    const info = meta[code] || {
+      title: items[0].message,
+      description: "راجع هذه الملاحظة في ملف المصدر.",
+    };
+    const group = document.createElement("section");
+    group.className = "warning-group";
+
+    const heading = document.createElement("h5");
+    heading.textContent = `${info.title} · ${formatNumber(items.length)}`;
+    group.append(heading);
+
+    const description = document.createElement("p");
+    description.textContent = info.description;
+    group.append(description);
+
+    if (items.some((item) => item.value !== undefined || item.sheetCount !== undefined)) {
+      const chips = document.createElement("div");
+      chips.className = "warning-chips";
+      for (const item of items) {
+        const chip = document.createElement("span");
+        chip.className = "warning-chip";
+
+        const row = document.createElement("span");
+        row.className = "warning-chip__row";
+        row.textContent = item.row ? `الصف ${formatNumber(item.row)}` : "الملف";
+        chip.append(row);
+
+        const value = document.createElement("span");
+        value.className = "warning-chip__val";
+        if (item.value !== undefined) {
+          value.textContent = item.value;
+          if (code === "atypical_student_id") value.dir = "ltr";
+        } else if (item.sheetCount !== undefined) {
+          value.textContent = `${formatNumber(item.sheetCount)} أوراق`;
+        } else {
+          value.textContent = item.message;
+        }
+        chip.append(value);
+        chips.append(chip);
+      }
+      group.append(chips);
+    }
+    els.warningGroups.append(group);
+  }
+}
+
+function renderDistribution(analysis) {
+  els.distributionBars.replaceChildren();
+  const distribution = analysis.stats.stageDistribution;
+
+  if (!distribution.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "لا توجد صفوف صالحة لعرض توزيعها بعد.";
+    empty.style.fontSize = "12px";
+    empty.style.color = "var(--muted)";
+    els.distributionBars.append(empty);
+    return;
+  }
+
+  for (const stage of distribution) {
+    const row = document.createElement("div");
+    row.className = "stage-bar";
+
+    const top = document.createElement("div");
+    top.className = "stage-bar__top";
+    const label = document.createElement("span");
+    label.textContent = stage.name;
+    const count = document.createElement("span");
+    count.className = "stage-bar__count";
+    count.textContent = `${formatNumber(stage.count)} طالب`;
+    const percent = document.createElement("small");
+    percent.textContent = `${formatNumber(stage.percentage)}%`;
+    percent.dir = "ltr";
+    count.append(percent);
+    top.append(label, count);
+
+    const track = document.createElement("div");
+    track.className = "stage-bar__track";
+    const fill = document.createElement("span");
+    fill.className = "stage-bar__fill";
+    track.append(fill);
+    row.append(top, track);
+    els.distributionBars.append(row);
+
+    requestAnimationFrame(() => {
+      fill.style.width = `${Math.max(3, stage.percentage)}%`;
+    });
+  }
+}
+
+function renderPreviewRows(records) {
+  const fragment = document.createDocumentFragment();
+  state.previewRows = [];
+
+  for (const record of records) {
+    const tr = document.createElement("tr");
+    const idCell = document.createElement("td");
+    idCell.textContent = record.studentId;
+
+    const nameCell = document.createElement("td");
+    nameCell.textContent = record.name;
+
+    const classCell = document.createElement("td");
+    const pill = document.createElement("span");
+    const stageIndex = STAGE_ORDER.indexOf(record.stageName);
+    pill.className =
+      stageIndex === 1 ? "class-pill class-pill--second" : stageIndex === 2 ? "class-pill class-pill--third" : "class-pill";
+    pill.textContent = record.classLabel;
+    classCell.append(pill);
+
+    tr.append(idCell, nameCell, classCell);
+    const searchIndex = nameMatchKey(`${record.studentId} ${record.name} ${record.classLabel}`);
+    tr.dataset.search = searchIndex;
+    state.previewRows.push({ element: tr, searchIndex });
+    fragment.append(tr);
+  }
+
+  els.previewBody.replaceChildren(fragment);
+  els.previewSearch.value = "";
+  els.previewTable.hidden = records.length === 0;
+  els.noResults.hidden = records.length !== 0;
+  els.previewCount.textContent = `عرض ${formatNumber(records.length)} من ${formatNumber(records.length)}`;
+  els.previewTable.querySelector("caption").textContent = `معاينة ${formatNumber(records.length)} طالب بعد التحويل`;
+}
+
+function filterPreview() {
+  const query = nameMatchKey(els.previewSearch.value).trim().replace(/\s+/g, " ");
+  const terms = query.split(" ").filter(Boolean);
+  let visible = 0;
+
+  for (const row of state.previewRows) {
+    const matches = terms.every((term) => row.searchIndex.includes(term));
+    row.element.hidden = !matches;
+    if (matches) visible += 1;
+  }
+
+  const total = state.previewRows.length;
+  els.previewTable.hidden = total > 0 && visible === 0;
+  els.noResults.hidden = !(total > 0 && visible === 0);
+  els.previewCount.textContent = `عرض ${formatNumber(visible)} من ${formatNumber(total)}`;
+}
+
+function renderBlockingIssues(analysis) {
+  const issues = analysis.blockingIssues;
+  if (!issues.length) {
+    hideBlockingBox();
+    return;
+  }
+  els.blockingBox.hidden = false;
+  els.blockingBox.dataset.kind = "blocking";
+  els.blockingTitle.textContent = `${formatNumber(issues.length)} ${
+    issues.length === 1 ? "ملاحظة تمنع" : "ملاحظات تمنع"
+  } توليد القاعدة`;
+  els.blockingSummary.textContent =
+    "أصلح هذه الصفوف في ملف نور ثم ارفع الملف مرة أخرى. لم نحذف أي صف تلقائيًا.";
+  els.blockingList.replaceChildren(
+    ...issues.map((item) => {
+      const li = document.createElement("li");
+      li.textContent = `${item.row ? `الصف ${formatNumber(item.row)}: ` : ""}${item.message}`;
+      return li;
+    }),
+  );
+}
+
+function renderReview() {
+  const { analysis, file } = state;
+  if (!analysis || !file) return;
+  const { stats, meta } = analysis;
+
+  els.fileName.textContent = file.name;
+  els.fileName.title = file.name;
+  els.fileExt.textContent = file.name.toLowerCase().endsWith(".xlsx") ? "XLSX" : "XLS";
+  els.fileMeta.textContent = `${formatBytes(file.size)} · ${formatNumber(meta.sheetCount ?? 3)} أوراق · ${formatNumber(
+    stats.total,
+  )} سجلًا`;
+
+  els.statStudents.textContent = formatNumber(stats.total);
+  els.statClasses.textContent = formatNumber(stats.classes);
+  els.statStages.textContent = formatNumber(stats.stages);
+  els.statWarnings.textContent = formatNumber(stats.warningCount);
+  els.warningsStat.classList.toggle("stat--warn", stats.warningCount > 0);
+  els.warningsStat.classList.toggle("stat--ok", stats.warningCount === 0);
+  els.statWarningsHint.textContent = stats.warningCount > 0 ? "لا تؤثر على التوليد" : "لا توجد ملاحظات";
+
+  renderDistribution(analysis);
+  renderWarnings(analysis);
+  renderBlockingIssues(analysis);
+  renderPreviewRows(analysis.records);
+
+  els.generateSummary.textContent = `${formatNumber(stats.total)} سجلًا · ${formatNumber(stats.classes)} شعبة · ${formatNumber(
+    stats.stages,
+  )} مراحل`;
+  els.generateTitle.textContent = analysis.canGenerate ? "القاعدة جاهزة للانطلاق." : "القاعدة ليست جاهزة بعد.";
+  els.generateDescription.textContent = analysis.canGenerate
+    ? "ملف Excel واحد بثلاثة أعمدة فقط، منسّق ومهيّأ للاستيراد في ريمارك."
+    : "أصلح الملاحظات المانعة أعلاه ثم ارفع الملف مرة أخرى. لم نحذف أي صف من بياناتك.";
+  els.generateNote.textContent = analysis.canGenerate
+    ? "يبدأ التنزيل فورًا، وتُفتح المعاينة في تبويب جديد."
+    : "لن يبدأ التنزيل قبل إصلاح الملاحظات المانعة.";
+  els.generateCard.classList.toggle("generate-card--blocked", !analysis.canGenerate);
+  els.generateBtn.disabled = !analysis.canGenerate;
+  els.generateBtn.title = analysis.canGenerate ? "" : "أصلح الملاحظات المانعة أولًا";
+  els.generateBtnText.textContent = analysis.canGenerate
+    ? "توليد القاعدة وتنزيلها"
+    : "أصلح الملاحظات المانعة أولًا";
+  els.generateCard.classList.remove("is-busy");
+  els.resultBox.hidden = true;
+  els.previewSearch.value = "";
+  els.previewSearch.disabled = analysis.records.length === 0;
+}
+
+/* --------------------------------------------------------------------------
+   Picking up and reading a file
+   -------------------------------------------------------------------------- */
+
+function validateFile(file) {
+  const name = file?.name || "الملف";
+  const lower = name.toLowerCase();
+  if (!lower.endsWith(".xls") && !lower.endsWith(".xlsx")) {
+    return {
+      title: "نوع الملف غير مدعوم",
+      summary: `الملف «${name}» ليس بصيغة Excel المدعومة.`,
+      details: ["اختر ملف قاعدة الإرشاد الأصلي بصيغة XLS أو XLSX. ملفات CSV و PDF والصور غير مدعومة."],
+    };
+  }
+  if (!file.size) {
+    return {
+      title: "الملف فارغ",
+      summary: "تعذّرت قراءة ملف بحجم صفر بايت.",
+      details: ["أعد تنزيل ملف قاعدة الإرشاد من نور ثم حاول مرة أخرى."],
+    };
+  }
+  if (file.size > MAX_FILE_BYTES) {
+    return {
+      title: "حجم الملف كبير جدًا",
+      summary: `حجم الملف ${formatBytes(file.size)}، والحد الأقصى 25 ميجابايت.`,
+      details: ["تأكد من اختيار ملف قاعدة الإرشاد الصادر من نور، لا ملفًا آخر."],
+    };
+  }
+  return null;
+}
+
+async function loadDemoFile() {
+  if (state.reading || state.generating || state.demoLoading) return;
+  state.demoLoading = true;
+  const originalLabel = els.loadDemoText.textContent;
+  els.loadDemoBtn.disabled = true;
+  els.loadDemoText.textContent = "جارٍ تحميل النموذج…";
+
+  try {
+    const response = await fetch(new URL("./assets/demo/noor-guidance-demo.xlsx", window.location.href), {
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`Demo file request failed with ${response.status}`);
+    const demoBlob = await response.blob();
+    const demoFile = new File([demoBlob], "نموذج-تجريبي-نور.xlsx", {
+      type: XLSX_MIME,
+      lastModified: Date.now(),
+    });
+    state.demoLoading = false;
+    await handleFile(demoFile);
+  } catch (error) {
+    console.error("Could not load the bundled demo workbook:", error);
+    enterUploadAttempt();
+    showFileError(
+      "تعذّر تحميل الملف التجريبي",
+      "لم نتمكن من جلب النموذج المرفق مع الصفحة.",
+      ["تحقق من اتصالك ثم أعد المحاولة، أو ارفع ملف قاعدة الإرشاد الخاص بك مباشرةً."],
+    );
+  } finally {
+    state.demoLoading = false;
+    els.loadDemoBtn.disabled = false;
+    els.loadDemoText.textContent = originalLabel;
+  }
+}
+
+async function handleFile(file) {
+  if (!file || state.reading || state.generating) return;
+
+  const validationError = validateFile(file);
+  if (validationError) {
+    enterUploadAttempt();
+    setWorkspaceBusy(false);
+    showFileError(validationError.title, validationError.summary, validationError.details);
+    return;
+  }
+
+  state.reading = true;
+  enterUploadAttempt();
+  setDropLoading(true);
+  setWorkspaceBusy(true);
+  announce("جارٍ قراءة ملف قاعدة الإرشاد ومعالجته على جهازك.");
+
+  try {
+    const buffer = await file.arrayBuffer();
+    // Let the loading state paint before SheetJS does its synchronous work.
+    await nextPaint();
+    const analysis = analyzeWorkbook(buffer, window.XLSX);
+    state.file = {
+      name: file.name || "قاعدة الإرشاد",
+      size: file.size,
+      lastModified: file.lastModified || null,
+    };
+    state.analysis = analysis;
+    renderReview();
+
+    els.uploadView.hidden = true;
+    els.reviewView.hidden = false;
+    els.workspace.dataset.view = "review";
+    setStepper(2);
+    announce(
+      `تمت قراءة ${formatNumber(analysis.records.length)} سجلًا. ${
+        analysis.canGenerate ? "القاعدة جاهزة للمراجعة والتوليد." : "توجد ملاحظات تمنع التوليد، راجعها قبل المتابعة."
+      }`,
+    );
+
+    requestAnimationFrame(() => {
+      els.workspace.scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth", block: "start" });
+      els.reviewTitle.focus({ preventScroll: true });
+    });
+  } catch (error) {
+    enterUploadAttempt();
+    if (error instanceof GuidanceInputError) {
+      showFileError(error.message, "لم تتم معالجة أي بيانات.", error.details || []);
+    } else {
+      console.error("Noor conversion failed while reading the workbook:", error);
+      showFileError(
+        "تعذّرت قراءة الملف",
+        "حدث خطأ غير متوقع. لم تُرسل بيانات الملف إلى أي جهة.",
+        ["تأكد من أن الملف هو تصدير قاعدة الإرشاد من نور، ثم أعد المحاولة. إن استمرت المشكلة فتحقق من سلامة الملف."],
+      );
+    }
+  } finally {
+    state.reading = false;
+    setDropLoading(false);
+    setWorkspaceBusy(false);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Generating, downloading and the preview tab
+   -------------------------------------------------------------------------- */
+
+function showGenerationError(message) {
+  els.blockingBox.hidden = false;
+  els.blockingBox.dataset.kind = "generation";
+  els.blockingTitle.textContent = "تعذّر توليد الملف";
+  els.blockingSummary.textContent = `${message} لم يُفقد ملفك؛ يمكنك المحاولة مرة أخرى.`;
+  els.blockingList.replaceChildren();
+  els.blockingBox.scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth", block: "nearest" });
+}
+
+function writePreviewPlaceholder(previewWindow) {
+  if (!previewWindow) return;
+  try {
+    previewWindow.document.open();
+    previewWindow.document.write(
+      [
+        "<!doctype html>",
+        '<html lang="ar" dir="rtl"><head><meta charset="utf-8">',
+        "<title>جارٍ تجهيز المعاينة…</title></head>",
+        '<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b2b22;color:#ddf29a;font:600 18px Tahoma,Arial,sans-serif">',
+        "<p>جارٍ تجهيز المعاينة…</p>",
+        "</body></html>",
+      ].join(""),
+    );
+    previewWindow.document.close();
+  } catch {
+    // Some browsers restrict writes to an about:blank popup. The real preview
+    // is still navigated as soon as the workbook is ready.
+  }
+}
+
+function buildPreviewDocument(analysis, generatedAt, excelUrl) {
+  const previewStyles = new URL("./assets/css/preview.css", window.location.href).href;
+  const logoSvg = [
+    '<svg viewBox="0 0 48 48" role="img" aria-hidden="true">',
+    '<rect width="48" height="48" rx="14" fill="#ddf29a"/>',
+    '<path d="M14 10h13l7 7v20H14z" fill="#103c2f"/>',
+    '<path d="M27 10v7h7" fill="none" stroke="#f3e2ba" stroke-width="2.4" stroke-linejoin="round"/>',
+    '<path d="M19 23h10M19 28h7" fill="none" stroke="#f9f4e7" stroke-width="2.2" stroke-linecap="round"/>',
+    '<circle cx="34" cy="34" r="8.5" fill="#d8a54a" stroke="#103c2f" stroke-width="2.5"/>',
+    '<path d="m30 34 2.8 2.8 4.8-5.6" fill="none" stroke="#103c2f" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>',
+    "</svg>",
+  ].join("");
+  const downloadIcon =
+    '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0 4.5-4.5M12 16l-4.5-4.5"/><path d="M5 19.5h14"/></svg>';
+  const lockIcon =
+    '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg>';
+  const alertIcon =
+    '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3.5 19h17z"/><path d="M12 9v5m0 3h.01"/></svg>';
+  const checkIcon = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
+
+  const stageClass = (stageName) =>
+    stageName === STAGE_ORDER[1] ? " class-pill class-pill--second" : stageName === STAGE_ORDER[2] ? " class-pill class-pill--third" : "class-pill";
+
+  const rowsHtml = analysis.records
+    .map((record) => {
+      return [
+        "<tr>",
+        `<td>${escapeHtml(record.studentId)}</td>`,
+        `<td>${escapeHtml(record.name)}</td>`,
+        `<td><span class="${stageClass(record.stageName)}">${escapeHtml(record.classLabel)}</span></td>`,
+        "</tr>",
+      ].join("");
+    })
+    .join("");
+
+  const stageChips = analysis.stats.stageDistribution
+    .map(
+      (stage) =>
+        `<span class="preview-stage-chip">${escapeHtml(stage.name)} <strong>${formatNumber(stage.count)}</strong></span>`,
+    )
+    .join("");
+
+  const warningCount = analysis.warnings.length;
+  const warningNote =
+    warningCount > 0
+      ? `<div class="preview-note">${alertIcon}<span>توجد <strong>${formatNumber(
+          warningCount,
+        )}</strong> ملاحظة بيانات محفوظة في تقرير صفحة التحويل. لم نعدّل هذه القيم تلقائيًا؛ راجعها هناك إن أردت.</span></div>`
+      : "";
+
+  return [
+    "<!doctype html>",
+    '<html lang="ar" dir="rtl">',
+    "<head>",
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<meta name="color-scheme" content="light">',
+    '<meta name="robots" content="noindex, nofollow">',
+    `<title>معاينة ${escapeHtml(OUTPUT_FILENAME)} — عُبور</title>`,
+    `<link rel="stylesheet" href="${escapeHtml(previewStyles)}">`,
+    "</head>",
+    "<body>",
+    '<header class="preview-top">',
+    '<div class="preview-top__inner">',
+    '<div class="preview-brand">',
+    `<span class="preview-brand__mark">${logoSvg}</span>`,
+    '<span class="preview-brand__text"><span class="preview-brand__name">عُبور</span><span class="preview-brand__tag">من نور إلى ريمارك · معاينة القاعدة</span></span>',
+    "</div>",
+    '<div class="preview-top__actions">',
+    `<span class="preview-local">${lockIcon} معالجة محلية · لا تُرفع بياناتك</span>`,
+    `<a class="preview-download" href="${escapeHtml(excelUrl)}" download="${escapeHtml(OUTPUT_FILENAME)}">${downloadIcon} تنزيل ملف Excel</a>`,
+    "</div>",
+    "</div>",
+    "</header>",
+    '<main class="preview-main">',
+    '<section class="preview-hero">',
+    '<div class="preview-hero__copy">',
+    '<p class="preview-eyebrow"><span class="preview-eyebrow__dot"></span> معاينة محلية · جاهزة للتصدير</p>',
+    '<h1>قاعدة التصحيح الآلي</h1>',
+    `<p>هذه معاينة للصفوف التي ستظهر في ملف Excel. الملف نفسه محفوظ في التنزيلات باسم «${escapeHtml(
+      OUTPUT_FILENAME,
+    )}»، ويمكنك تنزيل نسخة أخرى من الزر أعلى الصفحة.</p>`,
+    "</div>",
+    '<div class="preview-stats" aria-label="ملخص القاعدة">',
+    `<div class="preview-stat"><strong>${formatNumber(analysis.stats.total)}</strong><span>سجل طالب</span></div>`,
+    `<div class="preview-stat"><strong>${formatNumber(analysis.stats.classes)}</strong><span>شعبة دراسية</span></div>`,
+    `<div class="preview-stat"><strong>${formatNumber(analysis.stats.stages)}</strong><span>مراحل دراسية</span></div>`,
+    "</div>",
+    "</section>",
+    '<section class="preview-cols" aria-label="ترتيب الأعمدة">',
+    '<div class="preview-cols__order"><strong>ترتيب الأعمدة من اليمين:</strong><span class="preview-col-chip">رقم الطالب</span><span aria-hidden="true">←</span><span class="preview-col-chip">الاسم</span><span aria-hidden="true">←</span><span class="preview-col-chip">الصف</span></div>',
+    `<span class="preview-cols__file">${lockIcon} ${escapeHtml(OUTPUT_FILENAME)} · ${escapeHtml(
+      formatDateTimeLong(generatedAt),
+    )}</span>`,
+    "</section>",
+    warningNote,
+    '<section class="preview-card" aria-labelledby="previewListTitle">',
+    '<div class="preview-card__head">',
+    '<div><h2 id="previewListTitle">قائمة الطلاب بعد التحويل</h2><p>مرتبة كما وردت في ملف نور، مع الأعمدة الثلاثة النهائية فقط.</p></div>',
+    `<div class="preview-stage-chips">${stageChips}</div>`,
+    "</div>",
+    '<div class="preview-table-wrap">',
+    '<table class="preview-table">',
+    `<caption class="sr-only">قاعدة التصحيح الآلي — ${formatNumber(analysis.records.length)} سجل طالب</caption>`,
+    "<thead><tr><th scope=\"col\">رقم الطالب</th><th scope=\"col\">الاسم</th><th scope=\"col\">الصف</th></tr></thead>",
+    `<tbody>${rowsHtml}</tbody>`,
+    "</table>",
+    "</div>",
+    "</section>",
+    '<footer class="preview-foot">',
+    `<span class="preview-foot__brand">${checkIcon} تم التوليد بواسطة عُبور داخل متصفحك.</span>`,
+    "<span>هذه صفحة معاينة فقط. للعمل على القاعدة داخل Excel افتح الملف المنزّل. للطباعة استخدم Ctrl+P.</span>",
+    "</footer>",
+    "</main>",
+    "</body>",
+    "</html>",
+  ].join("");
+}
+
+function renderResult(analysis, generated) {
+  const total = analysis.records.length;
+  els.resultMeta.textContent = `${OUTPUT_FILENAME} · ${formatBytes(generated.blob.size)} · ${formatNumber(
+    total,
+  )} سجلًا · ${formatGeneratedTime(generated.generatedAt)}${
+    generated.previewBlocked ? " · استخدم زر «فتح المعاينة»" : ""
+  }`;
+  els.resultBox.hidden = false;
+  els.resultBox.focus({ preventScroll: true });
+}
+
+async function generateCorrectionFile() {
+  if (state.generating || state.reading || !state.analysis?.canGenerate) return;
+
+  state.generating = true;
+  const analysis = state.analysis;
+
+  // Open the tab synchronously, before any await, so popup blockers treat it
+  // as part of the user's click. It receives the real preview once ready.
+  let previewWindow = null;
+  try {
+    previewWindow = window.open("", "_blank");
+  } catch {
+    previewWindow = null;
+  }
+  writePreviewPlaceholder(previewWindow);
+
+  if (els.blockingBox.dataset.kind === "generation") hideBlockingBox();
+  els.generateCard.classList.add("is-busy");
+  els.generateBtn.disabled = true;
+  els.generateBtnText.textContent = "جارٍ تجهيز الملف…";
+  els.resultBox.hidden = true;
+  setWorkspaceBusy(true);
+  setStepper(3);
+  announce("جارٍ توليد ملف قاعدة التصحيح الآلي.");
+  await nextPaint();
+
+  let succeeded = false;
+  try {
+    const bytes = await buildCorrectionWorkbook(analysis.records, window.ExcelJS);
+    const blob = new Blob([bytes], { type: XLSX_MIME });
+    const generatedAt = new Date();
+
+    const excelUrl = URL.createObjectURL(blob);
+    state.objectUrls.add(excelUrl);
+    const previewHtml = buildPreviewDocument(analysis, generatedAt, excelUrl);
+    const previewUrl = URL.createObjectURL(new Blob([previewHtml], { type: "text/html;charset=utf-8" }));
+    state.objectUrls.add(previewUrl);
+
+    const generated = {
+      blob,
+      excelUrl,
+      previewUrl,
+      generatedAt,
+      fileName: OUTPUT_FILENAME,
+      previewBlocked: !previewWindow || previewWindow.closed,
+    };
+    state.generated = generated;
+
+    // 1) Start the download immediately.
+    triggerDownload(excelUrl, OUTPUT_FILENAME);
+
+    // 2) Open the formatted preview in the new tab. A web page cannot launch
+    //    desktop Excel directly; this is the browser-safe equivalent.
+    if (previewWindow && !previewWindow.closed) {
+      try {
+        previewWindow.location.replace(previewUrl);
+        generated.previewBlocked = false;
+      } catch {
+        generated.previewBlocked = true;
+        try {
+          previewWindow.close();
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    renderResult(analysis, generated);
+    setStepper("done");
+    succeeded = true;
+    const toastMessage = generated.previewBlocked
+      ? "تم تجهيز القاعدة وبدأ تنزيلها. استخدم زر «فتح المعاينة» لرؤيتها."
+      : "تم تجهيز القاعدة، وبدأ التنزيل، وفُتحت المعاينة.";
+    showToast(toastMessage, 3800);
+    announce(
+      `تم توليد ${OUTPUT_FILENAME} وبدأ تنزيله. ${generated.previewBlocked ? "تعذّر فتح المعاينة تلقائيًا، استخدم زر فتح المعاينة." : "تم فتح المعاينة في تبويب جديد."}`,
+    );
+  } catch (error) {
+    console.error("Noor conversion failed while generating the workbook:", error);
+    if (previewWindow && !previewWindow.closed) {
+      try {
+        previewWindow.close();
+      } catch {
+        /* ignore */
+      }
+    }
+    showGenerationError("حدث خطأ أثناء إنشاء ملف Excel. حاول مرة أخرى.");
+    showToast("تعذّر توليد الملف. حاول مرة أخرى.", 4200);
+    announce("تعذّر توليد الملف. حاول مرة أخرى.");
+  } finally {
+    state.generating = false;
+    setWorkspaceBusy(false);
+    els.generateCard.classList.remove("is-busy");
+    els.generateBtn.disabled = !analysis.canGenerate;
+    els.generateBtnText.textContent = succeeded ? "إعادة توليد الملف" : "توليد القاعدة وتنزيلها";
+    if (!succeeded) setStepper(2);
+  }
+}
+
+function downloadAgain() {
+  if (!state.generated?.excelUrl) return;
+  triggerDownload(state.generated.excelUrl, OUTPUT_FILENAME);
+  showToast("بدأ تنزيل ملف قاعدة التصحيح الآلي مرة أخرى.");
+}
+
+function openGeneratedPreview() {
+  if (!state.generated?.previewUrl) return;
+  const previewWindow = window.open(state.generated.previewUrl, "_blank");
+  if (!previewWindow) {
+    showToast("لم يسمح المتصفح بفتح تبويب جديد. اسمح بالنوافذ المنبثقة ثم أعد المحاولة.", 4500);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Events
+   -------------------------------------------------------------------------- */
+
+function boot() {
+  els.year.textContent = String(new Date().getFullYear());
+  els.reviewTitle.setAttribute("tabindex", "-1");
+
+  if (!window.XLSX || !window.ExcelJS) {
+    showFileError(
+      "تعذّر تحميل مكوّنات الأداة",
+      "لم تكتمل ملفات المعالجة. أعد تحميل الصفحة ثم حاول مرة أخرى.",
+      ["إن استمرت المشكلة فتحقق من اتصالك بالإنترنت أثناء تحميل الصفحة."],
+    );
+    return;
+  }
+
+  els.dropzone.addEventListener("click", () => {
+    if (!state.reading && !state.generating) els.fileInput.click();
+  });
+
+  els.fileInput.addEventListener("change", () => {
+    const file = els.fileInput.files?.[0];
+    els.fileInput.value = "";
+    if (file) handleFile(file);
+  });
+
+  els.errorRetryBtn.addEventListener("click", () => els.fileInput.click());
+  els.loadDemoBtn.addEventListener("click", loadDemoFile);
+  els.changeFileBtn.addEventListener("click", () => {
+    if (!state.generating) els.fileInput.click();
+  });
+  els.removeFileBtn.addEventListener("click", () => {
+    if (!state.generating) resetToEmpty();
+  });
+
+  els.previewSearch.addEventListener("input", filterPreview);
+  els.generateBtn.addEventListener("click", generateCorrectionFile);
+  els.downloadAgainBtn.addEventListener("click", downloadAgain);
+  els.openPreviewBtn.addEventListener("click", openGeneratedPreview);
+
+  // Drag anywhere on the page; files are handled locally and never fetched.
+  const dragHasFiles = (event) => {
+    const types = event.dataTransfer?.types;
+    return Boolean(
+      (types && Array.from(types).includes("Files")) || (event.dataTransfer?.files && event.dataTransfer.files.length > 0),
+    );
+  };
+  const clearDragState = () => {
+    state.dragDepth = 0;
+    document.body.classList.remove("is-dragging");
+    els.workspace.classList.remove("is-dragging");
+    els.dropzone.classList.remove("is-over");
+  };
+
+  window.addEventListener("dragenter", (event) => {
+    if (!dragHasFiles(event)) return;
+    event.preventDefault();
+    state.dragDepth += 1;
+    document.body.classList.add("is-dragging");
+    els.workspace.classList.add("is-dragging");
+    els.dropzone.classList.add("is-over");
+  });
+  window.addEventListener("dragover", (event) => {
+    if (!dragHasFiles(event)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+  });
+  window.addEventListener("dragleave", (event) => {
+    if (!dragHasFiles(event)) return;
+    event.preventDefault();
+    state.dragDepth = Math.max(0, state.dragDepth - 1);
+    if (state.dragDepth === 0) clearDragState();
+  });
+  window.addEventListener("drop", (event) => {
+    if (!dragHasFiles(event)) return;
+    event.preventDefault();
+    clearDragState();
+    const files = event.dataTransfer?.files;
+    if (!files || !files.length) return;
+    if (files.length > 1) showToast("اختر ملفًا واحدًا فقط؛ استخدمنا الملف الأول.", 3500);
+    handleFile(files[0]);
+  });
+
+  // Only one FAQ item stays open at a time (the `name` attribute does this
+  // natively in modern browsers; this also covers slightly older ones).
+  const faqItems = $$(".faq-item");
+  for (const item of faqItems) {
+    item.addEventListener("toggle", () => {
+      if (!item.open) return;
+      for (const other of faqItems) {
+        if (other !== item && other.open) other.open = false;
+      }
+    });
+  }
+
+  const syncHeader = () => els.header.classList.toggle("is-scrolled", window.scrollY > 8);
+  window.addEventListener("scroll", syncHeader, { passive: true });
+  syncHeader();
+
+  window.addEventListener("beforeunload", releaseObjectUrls);
+
+  // Warm up the fonts so the review and preview feel instant.
+  if (document.fonts?.ready) {
+    document.fonts.ready.catch(() => {});
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", boot, { once: true });
+} else {
+  boot();
+}

@@ -1,0 +1,28 @@
+{
+  "name": "عُبور | من نور إلى ريمارك",
+  "short_name": "عُبور",
+  "description": "حوّل قاعدة الإرشاد من نور إلى قاعدة التصحيح الآلي الجاهزة لريمارك، داخل متصفحك.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4efe4",
+  "theme_color": "#0b2b22",
+  "categories": ["education", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "./assets/img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

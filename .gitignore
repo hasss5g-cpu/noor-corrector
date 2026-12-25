@@ -1,0 +1,6 @@
+# Private reference workbooks, screenshots and QA outputs — never publish student data.
+reference/
+node_modules/
+*.log
+.DS_Store
+Thumbs.db

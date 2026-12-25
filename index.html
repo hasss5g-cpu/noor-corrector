@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>عُبور | من قاعدة نور إلى قاعدة التصحيح الآلي</title>
+  <meta name="description" content="حوّل قاعدة الإرشاد من نظام نور إلى قاعدة تصحيح آلي جاهزة لريمارك: تنظيف الأسماء واختصارها إلى رباعية، دمج المرحلة والفصل، وتنزيل ملف Excel فورًا. تتم المعالجة داخل متصفحك.">
+  <meta name="author" content="عُبور">
+  <meta name="theme-color" content="#0c2e25">
+  <meta name="color-scheme" content="light">
+  <meta name="robots" content="index, follow">
+  <meta name="referrer" content="no-referrer">
+  <link rel="canonical" href="https://hasss5g-cpu.github.io/noor-corrector/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ar_SA">
+  <meta property="og:site_name" content="عُبور">
+  <meta property="og:title" content="عُبور | من قاعدة نور إلى قاعدة التصحيح الآلي">
+  <meta property="og:description" content="قاعدة Excel رباعية الأسماء، جاهزة لريمارك في ثوانٍ. المعالجة داخل متصفحك، وبيانات الطلاب لا تغادره.">
+  <meta property="og:url" content="https://hasss5g-cpu.github.io/noor-corrector/">
+  <meta property="og:image" content="https://hasss5g-cpu.github.io/noor-corrector/assets/img/og-cover.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="عُبور — من قاعدة نور إلى قاعدة جاهزة للتصحيح">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="عُبور | من قاعدة نور إلى قاعدة التصحيح الآلي">
+  <meta name="twitter:description" content="حوّل قاعدة الإرشاد من نور إلى قاعدة Excel جاهزة لريمارك، داخل متصفحك.">
+  <meta name="twitter:image" content="https://hasss5g-cpu.github.io/noor-corrector/assets/img/og-cover.png">
+
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; media-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'">
+
+  <link rel="icon" href="./assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="preload" href="./assets/fonts/alexandria-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/plex-arabic-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./assets/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">تخطَّ إلى المحتوى الرئيسي</a>
+
+  <!-- Shared, hand-drawn icon set. -->
+  <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m0 0 4.5-4.5M12 16l-4.5-4.5"/><path d="M5 19.5h14"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14m0 0 6-6m-6 6-6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5c0 4.6 3 8.2 7.5 10 4.5-1.8 7.5-5.4 7.5-10V6z"/><path d="m8.5 12 2.4 2.4 4.6-5"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20v-1.2A4.8 4.8 0 0 1 8.3 14h1.4a4.8 4.8 0 0 1 4.8 4.8V20M16 5.2a3 3 0 0 1 0 5.6M17.2 14.2a4.8 4.8 0 0 1 3.3 4.6V20"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3.5 19h17z"/><path d="M12 9v5m0 3h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-3.5L4 9m0-5v5h5M4 13a8 8 0 0 0 14.7 3.5L20 15m0 5v-5h-5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 9-4 3 4 3m8-6 4 3-4 3m-2-9-4 12"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9"/><path d="M18 13v6H5V6h6"/></symbol>
+    <symbol id="i-broom" viewBox="0 0 24 24"><path d="m14 4 6 6M9 9l6-6M7.5 10.5l6 6M4 20c2.5-1 4.5-3 5.5-6l1.5-2.5 2.5 2.5L11 15c-2 2.5-4 4-7 5z"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="./" aria-label="عُبور — الصفحة الرئيسية">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" role="img">
+            <rect width="48" height="48" rx="14" fill="#DDF29A"/>
+            <path d="M14 10h13l7 7v20H14z" fill="#103C2F"/>
+            <path d="M27 10v7h7" fill="none" stroke="#F3E2BA" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M19 23h10M19 28h7" fill="none" stroke="#F9F4E7" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="34" cy="34" r="8.5" fill="#D8A54A" stroke="#103C2F" stroke-width="2.5"/>
+            <path d="m30 34 2.8 2.8 4.8-5.6" fill="none" stroke="#103C2F" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="brand__text">
+          <span class="brand__name">عُبور</span>
+          <span class="brand__tagline">من نور إلى ريمارك</span>
+        </span>
+      </a>
+
+      <nav class="site-nav" aria-label="التنقل الرئيسي">
+        <a href="#how">كيف يعمل</a>
+        <a href="#rules">القواعد</a>
+        <a href="#privacy">الخصوصية</a>
+        <a href="#faq">الأسئلة</a>
+      </nav>
+
+      <a class="btn btn--header" href="#tool">
+        ابدأ التحويل
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+      </a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ================================================================
+         HERO
+    ================================================================= -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero__glow hero__glow--one" aria-hidden="true"></div>
+      <div class="hero__glow hero__glow--two" aria-hidden="true"></div>
+      <div class="container hero__inner">
+        <div class="hero__copy">
+          <p class="eyebrow eyebrow--hero">
+            <span class="eyebrow__spark" aria-hidden="true"></span>
+            تحويل مباشر من نور إلى ريمارك
+          </p>
+          <h1 id="hero-title">
+            قاعدتك من نور،
+            <span class="hero__accent">
+              جاهزة للتصحيح.
+              <svg class="hero__underline" viewBox="0 0 390 20" preserveAspectRatio="none" aria-hidden="true"><path d="M4 14C100 4 270 4 386 11" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>
+            </span>
+          </h1>
+          <p class="hero__lead">
+            ارفع ملف الإرشاد، ودع <strong>عُبور</strong> ينظّف الأسماء ويرتّب الصفوف ويجهّز قاعدة Excel رباعية جاهزة لريمارك — خلال ثوانٍ، وبيانات طلابك <strong>لا تغادر جهازك</strong>.
+          </p>
+          <div class="hero__actions">
+            <a class="btn btn--lime btn--hero" href="#tool">
+              <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
+              حوّل قاعدتك الآن
+            </a>
+            <a class="btn btn--ghost-light btn--hero" href="#how">
+              اكتشف كيف يعمل
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-down"></use></svg>
+            </a>
+          </div>
+          <ul class="hero__trust" aria-label="مزايا الأداة">
+            <li><span class="trust-check" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span> بدون رفع أو تسجيل</li>
+            <li><span class="trust-check" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span> يدعم XLS و XLSX</li>
+            <li><span class="trust-check" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span> جاهز لريمارك</li>
+          </ul>
+        </div>
+
+        <div class="hero-art" aria-hidden="true">
+          <div class="hero-art__orbit hero-art__orbit--a"></div>
+          <div class="hero-art__orbit hero-art__orbit--b"></div>
+          <div class="hero-art__ring hero-art__ring--a"></div>
+          <div class="hero-art__ring hero-art__ring--b"></div>
+
+          <div class="sheet sheet--source">
+            <div class="sheet__bar">
+              <span class="sheet__label"><span class="sheet__dot"></span> قاعدة الإرشاد · نور</span>
+              <span class="sheet__tag sheet__tag--source">توضيحي</span>
+            </div>
+            <div class="mini-table mini-table--source">
+              <div class="mini-table__head"><span>اسم الطالب</span><span>المرحلة</span><span>الفصل</span></div>
+              <div class="mini-row"><span>ريماز بنت فيصل بن عبد الله - الرشيدي</span><span>0720</span><span>1</span></div>
+              <div class="mini-row"><span>تالين أحمد عبد الرحمن - السبيعي</span><span>0820</span><span>2</span></div>
+              <div class="mini-row"><span>معاذ عبد الوهاب ناصر القرني</span><span>0920</span><span>4</span></div>
+            </div>
+            <div class="sheet__foot sheet__foot--source">
+              <span>3 أوراق</span><span>بيانات غير منظّفة</span>
+            </div>
+          </div>
+
+          <div class="transfer-pill">
+            <span class="transfer-pill__icon"><svg class="icon"><use href="#i-sparkles"></use></svg></span>
+            تحويل فوري
+          </div>
+
+          <div class="sheet sheet--result">
+            <div class="sheet__bar">
+              <span class="sheet__label"><span class="sheet__xlsx">XLSX</span> قاعدة التصحيح الآلي</span>
+              <span class="sheet__tag sheet__tag--ok"><svg class="icon"><use href="#i-check"></use></svg> جاهزة</span>
+            </div>
+            <div class="mini-table mini-table--result">
+              <div class="mini-table__head"><span>رقم الطالب</span><span>الاسم</span><span>الصف</span></div>
+              <div class="mini-row"><span class="mini-id">1000000001</span><span>ريماز فيصل عبد الله الرشيدي</span><span class="mini-class">أول متوسط - 1</span></div>
+              <div class="mini-row"><span class="mini-id">1000000002</span><span>تالين أحمد عبد الرحمن السبيعي</span><span class="mini-class mini-class--gold">ثاني متوسط - 2</span></div>
+              <div class="mini-row"><span class="mini-id">1000000003</span><span>معاذ عبد الوهاب ناصر القرني</span><span class="mini-class mini-class--blue">ثالث متوسط - 4</span></div>
+            </div>
+            <div class="sheet__foot">
+              <span><svg class="icon"><use href="#i-check"></use></svg> 3 أعمدة فقط</span>
+              <span><svg class="icon"><use href="#i-check"></use></svg> من اليمين لليسار</span>
+            </div>
+          </div>
+
+          <div class="art-sticker">
+            <strong>4</strong>
+            <span>أسماء فقط<br>لكل طالب</span>
+          </div>
+          <span class="art-spark art-spark--one"></span>
+          <span class="art-spark art-spark--two"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         WORKSPACE / THE TOOL
+    ================================================================= -->
+    <section class="section workspace-section" id="tool" aria-labelledby="tool-title">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> مساحة العمل</p>
+            <h2 id="tool-title">جاهز؟ ابدأ بملف الإرشاد.</h2>
+          </div>
+          <p class="section-heading__lead">ثلاث خطوات قصيرة، ونتيجتك أمامك. كل شيء يحدث داخل هذا المتصفح.</p>
+        </div>
+
+        <div class="workspace" id="workspace" data-view="empty" aria-busy="false">
+          <div class="workspace__bar">
+            <ol class="stepper" aria-label="خطوات التحويل">
+              <li class="stepper__item is-active" data-step="1">
+                <span class="stepper__num">1</span>
+                <span class="stepper__label">ارفع الملف</span>
+              </li>
+              <li class="stepper__item" data-step="2">
+                <span class="stepper__num">2</span>
+                <span class="stepper__label">راجع البيانات</span>
+              </li>
+              <li class="stepper__item" data-step="3">
+                <span class="stepper__num">3</span>
+                <span class="stepper__label">ولّد القاعدة</span>
+              </li>
+            </ol>
+            <span class="local-pill">
+              <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+              معالجة محلية آمنة
+            </span>
+          </div>
+
+          <div class="workspace__body">
+            <!-- STATE: waiting for a file -->
+            <div class="upload-view" id="uploadView">
+              <input class="visually-hidden" type="file" id="fileInput" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" tabindex="-1">
+              <button class="dropzone" id="dropzone" type="button" aria-describedby="dropHint">
+                <span class="dropzone__art" aria-hidden="true">
+                  <span class="dropzone__sheet dropzone__sheet--back"></span>
+                  <span class="dropzone__sheet dropzone__sheet--front">
+                    <svg class="icon"><use href="#i-file"></use></svg>
+                  </span>
+                  <span class="dropzone__arrow"><svg class="icon"><use href="#i-upload"></use></svg></span>
+                </span>
+                <span class="dropzone__title" id="dropTitle">أفلِت قاعدة الإرشاد هنا</span>
+                <span class="dropzone__subtitle" id="dropSubtitle">أو <span class="dropzone__browse">اختر ملفًا من جهازك</span></span>
+                <span class="dropzone__formats">
+                  <span class="format-chip">.xls</span>
+                  <span class="format-chip">.xlsx</span>
+                  <span class="dropzone__limit">حتى 25 ميجابايت</span>
+                </span>
+              </button>
+
+              <p class="upload-hint" id="dropHint">
+                <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+                <span>الملف المتوقع: تصدير قاعدة الإرشاد من نور بـ <strong>3 أوراق</strong>، والبيانات في الورقة الثانية.</span>
+              </p>
+              <div class="demo-row">
+                <span>ليس لديك ملف الآن؟</span>
+                <button class="demo-btn" id="loadDemoBtn" type="button">
+                  <svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+                  <span id="loadDemoText">جرّب بملف تجريبي</span>
+                </button>
+              </div>
+
+              <div class="error-box" id="errorBox" role="alert" hidden>
+                <span class="error-box__icon" aria-hidden="true"><svg class="icon"><use href="#i-alert"></use></svg></span>
+                <div class="error-box__copy">
+                  <strong id="errorTitle">تعذّر قراءة الملف</strong>
+                  <p id="errorSummary"></p>
+                  <ul id="errorDetails"></ul>
+                </div>
+                <button class="btn btn--soft btn--small" id="errorRetryBtn" type="button">اختر ملفًا آخر</button>
+              </div>
+            </div>
+
+            <!-- STATE: file analysed -->
+            <div class="review-view" id="reviewView" hidden>
+              <h3 class="visually-hidden" id="reviewTitle">مراجعة قاعدة الإرشاد</h3>
+
+              <div class="file-ticket">
+                <div class="file-ticket__main">
+                  <span class="file-ticket__icon" aria-hidden="true">
+                    <span class="file-ticket__ext">XLS</span>
+                  </span>
+                  <div class="file-ticket__copy">
+                    <strong id="fileName">—</strong>
+                    <span id="fileMeta">—</span>
+                  </div>
+                </div>
+                <div class="file-ticket__actions">
+                  <button class="btn btn--soft btn--small" id="changeFileBtn" type="button">
+                    <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+                    تغيير الملف
+                  </button>
+                  <button class="btn btn--icon btn--soft" id="removeFileBtn" type="button" aria-label="إزالة الملف والعودة إلى الرفع" title="إزالة الملف">
+                    <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="blocking-box" id="blockingBox" role="alert" hidden>
+                <span class="blocking-box__icon" aria-hidden="true"><svg class="icon"><use href="#i-alert"></use></svg></span>
+                <div>
+                  <strong id="blockingTitle">لا يمكن توليد القاعدة قبل إصلاح هذه الملاحظات</strong>
+                  <p id="blockingSummary"></p>
+                  <ul id="blockingList"></ul>
+                </div>
+              </div>
+
+              <div class="stats-grid" id="statsGrid">
+                <article class="stat stat--primary">
+                  <div class="stat__top">
+                    <span class="stat__label">إجمالي الطلاب</span>
+                    <span class="stat__icon" aria-hidden="true"><svg class="icon"><use href="#i-users"></use></svg></span>
+                  </div>
+                  <strong class="stat__value" id="statStudents">0</strong>
+                  <span class="stat__hint">سجل جاهز للتصدير</span>
+                </article>
+                <article class="stat">
+                  <div class="stat__top">
+                    <span class="stat__label">الشعب</span>
+                    <span class="stat__icon" aria-hidden="true"><svg class="icon"><use href="#i-grid"></use></svg></span>
+                  </div>
+                  <strong class="stat__value" id="statClasses">0</strong>
+                  <span class="stat__hint">فصلًا دراسيًا</span>
+                </article>
+                <article class="stat">
+                  <div class="stat__top">
+                    <span class="stat__label">المراحل</span>
+                    <span class="stat__icon" aria-hidden="true"><svg class="icon"><use href="#i-layers"></use></svg></span>
+                  </div>
+                  <strong class="stat__value" id="statStages">0</strong>
+                  <span class="stat__hint">مراحل دراسية</span>
+                </article>
+                <article class="stat stat--warn" id="warningsStat">
+                  <div class="stat__top">
+                    <span class="stat__label" id="statWarningsLabel">ملاحظات للمراجعة</span>
+                    <span class="stat__icon" aria-hidden="true"><svg class="icon"><use href="#i-alert"></use></svg></span>
+                  </div>
+                  <strong class="stat__value" id="statWarnings">0</strong>
+                  <span class="stat__hint" id="statWarningsHint">لا تؤثر على التوليد</span>
+                </article>
+              </div>
+
+              <div class="review-aside-grid">
+                <section class="info-card distribution-card" aria-labelledby="distributionTitle">
+                  <div class="info-card__head">
+                    <div>
+                      <h4 id="distributionTitle">توزيع الطلاب على المراحل</h4>
+                      <p>بعد دمج رمز المرحلة مع رقم الفصل.</p>
+                    </div>
+                    <span class="soft-icon" aria-hidden="true"><svg class="icon"><use href="#i-layers"></use></svg></span>
+                  </div>
+                  <div class="stage-bars" id="distributionBars"></div>
+                </section>
+
+                <section class="info-card warnings-card" id="warningsCard" aria-labelledby="warningsTitle">
+                  <details id="warningsDetails">
+                    <summary>
+                      <span class="summary-icon" aria-hidden="true"><svg class="icon"><use href="#i-alert"></use></svg></span>
+                      <span class="summary-copy">
+                        <strong id="warningsTitle"><span id="warningCount">0</span> ملاحظة للمراجعة</strong>
+                        <small>لن نعدّل هذه القيم تلقائيًا. اضغط للاطلاع.</small>
+                      </span>
+                      <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+                    </summary>
+                    <div class="warnings-body" id="warningGroups"></div>
+                  </details>
+                  <div class="clean-state" id="cleanState" hidden>
+                    <span class="summary-icon" aria-hidden="true"><svg class="icon"><use href="#i-check-circle"></use></svg></span>
+                    <span class="summary-copy">
+                      <strong>لا توجد ملاحظات بيانات</strong>
+                      <small>كل الأسماء وأرقام الطلاب تبدو ضمن النمط المتوقع.</small>
+                    </span>
+                  </div>
+                </section>
+              </div>
+
+              <section class="table-card" aria-labelledby="previewTitle">
+                <div class="preview-head">
+                  <div>
+                    <h4 id="previewTitle">معاينة القاعدة الناتجة</h4>
+                    <p>هكذا ستظهر الصفوف في Excel — الأعمدة من اليمين: رقم الطالب، الاسم، الصف.</p>
+                  </div>
+                  <label class="search-box" for="previewSearch">
+                    <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                    <input type="search" id="previewSearch" placeholder="ابحث باسم أو رقم طالب…" autocomplete="off" spellcheck="false" aria-label="ابحث في معاينة الطلاب">
+                  </label>
+                </div>
+                <div class="table-scroll" tabindex="0" role="region" aria-label="جدول معاينة الطلاب بعد التحويل">
+                  <table class="preview-table">
+                    <caption class="visually-hidden">معاينة الطلاب بعد التحويل</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">رقم الطالب</th>
+                        <th scope="col">الاسم</th>
+                        <th scope="col">الصف</th>
+                      </tr>
+                    </thead>
+                    <tbody id="previewBody"></tbody>
+                  </table>
+                  <div class="empty-search" id="noResults" hidden>
+                    <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                    <strong>لا توجد نتائج مطابقة</strong>
+                    <span>جرّب جزءًا من الاسم أو رقم الطالب.</span>
+                  </div>
+                </div>
+                <div class="table-foot">
+                  <span id="previewCount">عرض 0 من 0</span>
+                  <span class="table-foot__private"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg> هذه المعاينة على جهازك فقط</span>
+                </div>
+              </section>
+
+              <div class="generate-card">
+                <div class="generate-card__copy">
+                  <p class="eyebrow eyebrow--on-dark"><span class="eyebrow__line" aria-hidden="true"></span> الخطوة الأخيرة</p>
+                  <h3 id="generateTitle">القاعدة جاهزة للانطلاق.</h3>
+                  <p id="generateDescription">ملف Excel واحد بثلاثة أعمدة فقط، منسّق ومهيّأ للاستيراد في ريمارك.</p>
+                  <ul class="generate-meta" aria-label="مواصفات الملف">
+                    <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> <span id="generateSummary">—</span></li>
+                    <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> اتجاه من اليمين لليسار</li>
+                    <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> بدون بيانات إدارية أو هواتف</li>
+                  </ul>
+                </div>
+                <div class="generate-card__action">
+                  <button class="btn btn--lime btn--generate" id="generateBtn" type="button">
+                    <span class="btn__spinner" aria-hidden="true"></span>
+                    <svg class="icon btn__idle-icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                    <span id="generateBtnText">توليد القاعدة وتنزيلها</span>
+                  </button>
+                  <p class="generate-card__note" id="generateNote">يبدأ التنزيل فورًا، وتُفتح المعاينة في تبويب جديد.</p>
+                </div>
+              </div>
+
+              <div class="result-box" id="resultBox" role="status" aria-live="polite" tabindex="-1" hidden>
+                <span class="result-box__icon" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>
+                <div class="result-box__copy">
+                  <strong>تم توليد القاعدة بنجاح</strong>
+                  <span id="resultMeta">—</span>
+                </div>
+                <div class="result-box__actions">
+                  <button class="btn btn--soft btn--small" id="downloadAgainBtn" type="button">
+                    <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                    إعادة التنزيل
+                  </button>
+                  <button class="btn btn--soft btn--small" id="openPreviewBtn" type="button">
+                    <svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>
+                    فتح المعاينة
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="workspace-footnote">
+          <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+          لا يُحفظ ملفك ولا تُرسل بياناته إلى أي جهة. إغلاق الصفحة يبدأ من جديد.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         HOW IT WORKS
+    ================================================================= -->
+    <section class="section how-section" id="how" aria-labelledby="how-title">
+      <div class="container">
+        <div class="section-heading section-heading--center">
+          <div>
+            <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> ثلاث خطوات</p>
+            <h2 id="how-title">من الملف إلى القاعدة… بلا تعقيد.</h2>
+          </div>
+          <p class="section-heading__lead">صُمّمت عُبور لتختصر الطريق، لا لتضيف عليه خطوات.</p>
+        </div>
+
+        <ol class="how-grid">
+          <li class="how-card">
+            <div class="how-card__top">
+              <span class="how-card__number">01</span>
+              <span class="how-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-upload"></use></svg></span>
+            </div>
+            <h3>ارفع ملف الإرشاد</h3>
+            <p>اسحب ملف <span class="ltr">XLS</span> أو <span class="ltr">XLSX</span> وأفلته هنا، أو اختره من جهازك. لا حساب، ولا تسجيل، ولا رفع للسحابة.</p>
+          </li>
+          <li class="how-card how-card--featured">
+            <div class="how-card__top">
+              <span class="how-card__number">02</span>
+              <span class="how-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-eye"></use></svg></span>
+            </div>
+            <h3>راجع ما فهمه عُبور</h3>
+            <p>اطّلع على عدد الطلاب والشعب وتوزيع المراحل، وعاين الأسماء قبل التوليد. أي ملاحظة بيانات تظهر لك بوضوح.</p>
+          </li>
+          <li class="how-card">
+            <div class="how-card__top">
+              <span class="how-card__number">03</span>
+              <span class="how-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-download"></use></svg></span>
+            </div>
+            <h3>ولّد قاعدتك الجديدة</h3>
+            <p>ينزل ملف <span class="ltr">قاعدة التصحيح الآلي.xlsx</span> مباشرةً، وتُفتح معاينة منسّقة له في تبويب جديد.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         RULES
+    ================================================================= -->
+    <section class="section rules-section" id="rules" aria-labelledby="rules-title">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> قواعد واضحة</p>
+            <h2 id="rules-title">كل تفصيلة… محسوبة.</h2>
+          </div>
+          <p class="section-heading__lead">لا اجتهاد في بيانات الطلاب. هذه هي القواعد التي يطبّقها عُبور بالترتيب.</p>
+        </div>
+
+        <div class="rules-layout">
+          <ol class="rules-list">
+            <li class="rule">
+              <span class="rule__num">01</span>
+              <div class="rule__copy">
+                <h3>ورقة واحدة فقط</h3>
+                <p>تُقرأ الورقة الثانية (العناوين في الصف الرابع عادةً)، ثم تُستبعد الورقتان الأولى والثالثة من الناتج. لا تُنقل الهواتف ولا البيانات الإدارية.</p>
+              </div>
+            </li>
+            <li class="rule">
+              <span class="rule__num">02</span>
+              <div class="rule__copy">
+                <h3>تنظيف دقيق للأسماء</h3>
+                <p>إزالة الفراغات الزائدة من البداية والنهاية وبين الكلمات، وحذف الشرطات بجميع أشكالها، ثم حذف الكلمات: <strong>بن، بنت، ابن، ابنة</strong>. لا تُلمس بقية الحروف.</p>
+              </div>
+            </li>
+            <li class="rule">
+              <span class="rule__num">03</span>
+              <div class="rule__copy">
+                <h3>رباعي… مع حفظ المركّب</h3>
+                <p>يبقى الاسم الأول واسم الأب واسم الجد واللقب. الأسماء المركّبة مثل <strong>عبد الله، عبد الرحمن، أبو بكر، شمس الدين، نور الدين، آل ياسين</strong> تُحسب اسمًا واحدًا. إن تجاوز الاسم أربعة أسماء، يُحذف ما بين الجد واللقب.</p>
+              </div>
+            </li>
+            <li class="rule">
+              <span class="rule__num">04</span>
+              <div class="rule__copy">
+                <h3>المرحلة + الفصل = الصف</h3>
+                <p>رموز المرحلة <span class="code-chip">07</span> و<span class="code-chip">08</span> و<span class="code-chip">09</span> تعني أول متوسط وثاني متوسط وثالث متوسط. تُقبل الصيغتان <span class="code-chip">0720</span> و<span class="code-chip">0730</span> وما يماثلهما، ثم يُدمج الاسم مع الفصل: <strong>أول متوسط - 1</strong>.</p>
+              </div>
+            </li>
+            <li class="rule">
+              <span class="rule__num">05</span>
+              <div class="rule__copy">
+                <h3>عربي… من اليمين لليسار</h3>
+                <p>الورقة باتجاه RTL، والأعمدة من اليمين هي: <strong>رقم الطالب</strong>، ثم <strong>الاسم</strong>، ثم <strong>الصف</strong>. رقم الطالب يبقى نصًا كما ورد، بأصفاره البادئة ورموزه.</p>
+              </div>
+            </li>
+            <li class="rule">
+              <span class="rule__num">06</span>
+              <div class="rule__copy">
+                <h3>XLSX جاهز فورًا</h3>
+                <p>ملف Excel منسّق وقابل للطباعة باسم <strong>قاعدة التصحيح الآلي.xlsx</strong>، مع تثبيت صف العناوين وتصفية الأعمدة وتلوين هادئ للمراحل.</p>
+              </div>
+            </li>
+          </ol>
+
+          <aside class="example-card" aria-label="مثال على التحويل">
+            <div class="example-card__top">
+              <span><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg> مثال تحويلي</span>
+              <span class="example-card__badge">تلقائي</span>
+            </div>
+            <div class="example-step example-step--before">
+              <span class="example-step__label">قبل</span>
+              <dl>
+                <div><dt>الاسم في نور — مثال توضيحي</dt><dd>ريماز بنت فيصل بن عبد الله - الرشيدي</dd></div>
+                <div><dt>المرحلة / الفصل</dt><dd><span class="ltr">0720 / 1</span></dd></div>
+              </dl>
+            </div>
+            <div class="example-flow" aria-hidden="true">
+              <span></span>
+              <svg class="icon"><use href="#i-arrow-down"></use></svg>
+              <span></span>
+            </div>
+            <div class="example-step example-step--after">
+              <span class="example-step__label">بعد</span>
+              <dl>
+                <div><dt>الاسم في القاعدة</dt><dd>ريماز فيصل <mark>عبد الله</mark> الرشيدي</dd></div>
+                <div><dt>الصف</dt><dd>أول متوسط - 1</dd></div>
+              </dl>
+            </div>
+            <p class="example-card__note"><span aria-hidden="true">✦</span> «عبد الله» اسم مركّب، لذا بقي كما هو ولم يُحسب اسمين.</p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         PRIVACY
+    ================================================================= -->
+    <section class="section privacy-section" id="privacy" aria-labelledby="privacy-title">
+      <div class="container">
+        <div class="privacy-panel">
+          <div class="privacy-panel__glow" aria-hidden="true"></div>
+          <div class="privacy-copy">
+            <p class="eyebrow eyebrow--on-dark"><span class="eyebrow__line" aria-hidden="true"></span> الخصوصية أولًا</p>
+            <h2 id="privacy-title">بيانات طلابك تبقى<br>في متصفحك.</h2>
+            <p class="privacy-lead">لا يُرفع ملف الإرشاد إلى عُبور، ولا يُرسل إلى أي خدمة. يقرأ المتصفح ملف Excel، يحوّله، ثم ينشئ الملف الجديد على جهازك مباشرةً.</p>
+            <ul class="privacy-points">
+              <li><span aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span> لا حسابات ولا تسجيل دخول</li>
+              <li><span aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span> لا تتبّع ولا ملفات تعريف ارتباط</li>
+              <li><span aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span> لا تخزين للملف أو لبياناته بعد إغلاق الصفحة</li>
+            </ul>
+            <p class="privacy-libraries">حتى الخطوط ومكتبات Excel مستضافة مع الصفحة، بلا اتصال بأطراف خارجية.</p>
+          </div>
+
+          <div class="privacy-receipt" aria-label="ملخص الخصوصية">
+            <div class="privacy-receipt__head">
+              <span><span class="receipt-dot" aria-hidden="true"></span> ملخص الخصوصية</span>
+              <span class="receipt-status"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg> محلي</span>
+            </div>
+            <div class="privacy-receipt__big">
+              <strong>0</strong>
+              <span>بايت يُرسل<br>من ملفك</span>
+            </div>
+            <dl class="privacy-receipt__rows">
+              <div><dt>مكان التحويل</dt><dd>داخل متصفحك</dd></div>
+              <div><dt>اتصال خارجي أثناء التحويل</dt><dd>لا يوجد</dd></div>
+              <div><dt>حفظ دائم للبيانات</dt><dd>لا يوجد</dd></div>
+            </dl>
+            <div class="privacy-receipt__seal">
+              <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+              مفتاح ملفك لا يترك جهازك
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         FAQ
+    ================================================================= -->
+    <section class="section faq-section" id="faq" aria-labelledby="faq-title">
+      <div class="container faq-layout">
+        <div class="faq-intro">
+          <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> أسئلة شائعة</p>
+          <h2 id="faq-title">قبل أن تبدأ…</h2>
+          <p>جمعنا أكثر ما يُسأل عن التحويل والملف الناتج. إن لم تجد إجابتك، فالتفاصيل كاملة في دليل الاستخدام.</p>
+          <a class="faq-intro__link" href="https://github.com/hasss5g-cpu/noor-corrector#readme" target="_blank" rel="noopener noreferrer">
+            <svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg>
+            دليل الاستخدام على GitHub
+            <svg class="icon icon--small" aria-hidden="true"><use href="#i-external"></use></svg>
+          </a>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" name="faq" open>
+            <summary>هل تُرفع قاعدة الإرشاد إلى الإنترنت؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
+            <div class="faq-answer">
+              <p>لا. يبدأ العمل بعد تحميل الصفحة فقط، ثم يجري قراءة ملف Excel وتحويله وإنشاء الملف الجديد داخل متصفحك. لا تُرسل محتويات الملف إلى أي خادم، ولا تحتفظ عُبور بنسخة منه.</p>
+            </div>
+          </details>
+          <details class="faq-item" name="faq">
+            <summary>ما بنية الملف الذي تتوقعه الأداة؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
+            <div class="faq-answer">
+              <p>تصدير قاعدة الإرشاد القياسي من نور: ثلاثة أوراق، والبيانات في الورقة الثانية. يبدأ صف العناوين عادةً في الصف الرابع، وأعمدته المطلوبة: <strong>اسم الطالب، رقم الطالب، رقم الصف، الفصل</strong>. يتعرّف عُبور على العناوين تلقائيًا حتى لو اختلف موضعها قليلًا، ولا يستخدم عمود الجوال.</p>
+            </div>
+          </details>
+          <details class="faq-item" name="faq">
+            <summary>كيف تتعامل الأداة مع الأسماء الطويلة أو المركّبة؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
+            <div class="faq-answer">
+              <p>بعد حذف «بن» و«بنت» و«ابن» و«ابنة»، تُحسب الأسماء المركّبة اسمًا واحدًا، مثل: عبد الله، عبد الرحمن، أبو بكر، أم كلثوم، شمس الدين، نور الدين، ضيف الله، آل ياسين. إذا بقي أكثر من أربعة أسماء، نحتفظ بالاسم الأول واسم الأب واسم الجد ثم اللقب (آخر اسم)، ونحذف الزوائد الوسطى. وإذا كان الاسم أقصر من أربعة، يبقى كما هو ولا نخترع له أسماء.</p>
+            </div>
+          </details>
+          <details class="faq-item" name="faq">
+            <summary>لماذا تظهر ملاحظات على بعض أرقام الطلاب أو الأسماء الثلاثية؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
+            <div class="faq-answer">
+              <p>هذه تنبيهات للمراجعة فقط، ولا تمنع التوليد. رقم الطالب المتوقع عشرة أرقام، وبعض الملفات قد تحتوي أرقامًا أقصر أو برموز؛ نحفظها كما وردت ولا «نصلحها» بالتخمين. كذلك لا نضيف أسماء ناقصة. تظهر الحالات في تقرير الملاحظات مع أرقام صفوفها في المصدر. المشكلات المانعة فقط، مثل فقدان رقم الطالب أو تكراره أو رمز مرحلة غير معروف، توقف التوليد.</p>
+            </div>
+          </details>
+          <details class="faq-item" name="faq">
+            <summary>هل يُفتح الملف في Excel تلقائيًا بعد التوليد؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
+            <div class="faq-answer">
+              <p>يبدأ تنزيل ملف <strong>XLSX</strong> مباشرةً، وتُفتح له معاينة منسّقة في تبويب جديد. المتصفحات لا تسمح لموقع ويب بتشغيل تطبيق Excel على جهازك تلقائيًا؛ لذا افتح الملف المنزّل من مجلد التنزيلات متى أردت العمل عليه داخل Excel. زر «فتح المعاينة» يبقى متاحًا في صفحة النتيجة.</p>
+            </div>
+          </details>
+          <details class="faq-item" name="faq">
+            <summary>هل «عُبور» أداة رسمية تابعة لنور أو ريمارك؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
+            <div class="faq-answer">
+              <p>لا. عُبور أداة مستقلة صُمّمت لتسهيل تجهيز قاعدة التصحيح الآلي، وليست تابعة لوزارة التعليم أو نظام نور أو ريمارك. راجع دائمًا القاعدة الناتجة قبل الاستيراد، خصوصًا عند وجود ملاحظات بيانات.</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="site-footer__top">
+        <div class="site-footer__brand">
+          <a class="brand brand--footer" href="./" aria-label="عُبور — الصفحة الرئيسية">
+            <span class="brand__mark" aria-hidden="true">
+              <svg viewBox="0 0 48 48">
+                <rect width="48" height="48" rx="14" fill="#DDF29A"/>
+                <path d="M14 10h13l7 7v20H14z" fill="#103C2F"/>
+                <path d="M27 10v7h7" fill="none" stroke="#F3E2BA" stroke-width="2.4" stroke-linejoin="round"/>
+                <path d="M19 23h10M19 28h7" fill="none" stroke="#F9F4E7" stroke-width="2.2" stroke-linecap="round"/>
+                <circle cx="34" cy="34" r="8.5" fill="#D8A54A" stroke="#103C2F" stroke-width="2.5"/>
+                <path d="m30 34 2.8 2.8 4.8-5.6" fill="none" stroke="#103C2F" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="brand__text">
+              <span class="brand__name">عُبور</span>
+              <span class="brand__tagline">من نور إلى ريمارك</span>
+            </span>
+          </a>
+          <p>أداة عربية هادئة تختصر طريق قاعدة التصحيح الآلي، وتحترم خصوصية بيانات الطلاب.</p>
+        </div>
+        <nav class="site-footer__nav" aria-label="روابط التذييل">
+          <div>
+            <strong>الموقع</strong>
+            <a href="#tool">مساحة العمل</a>
+            <a href="#how">كيف يعمل</a>
+            <a href="#rules">القواعد</a>
+            <a href="#faq">الأسئلة</a>
+          </div>
+          <div>
+            <strong>المشروع</strong>
+            <a href="https://github.com/hasss5g-cpu/noor-corrector" target="_blank" rel="noopener noreferrer">المصدر على GitHub <svg class="icon icon--small" aria-hidden="true"><use href="#i-external"></use></svg></a>
+            <a href="https://github.com/hasss5g-cpu/noor-corrector#readme" target="_blank" rel="noopener noreferrer">دليل الاستخدام <svg class="icon icon--small" aria-hidden="true"><use href="#i-external"></use></svg></a>
+            <a href="https://github.com/hasss5g-cpu/noor-corrector/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">الترخيص <svg class="icon icon--small" aria-hidden="true"><use href="#i-external"></use></svg></a>
+          </div>
+        </nav>
+      </div>
+      <div class="site-footer__bottom">
+        <span>© <span id="year">2026</span> عُبور. جميع الحقوق محفوظة.</span>
+        <span>أداة مستقلة غير تابعة لوزارة التعليم أو نظام نور أو ريمارك.</span>
+        <span class="footer-local"><span aria-hidden="true"></span> يعمل محليًا بالكامل</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" aria-hidden="true" hidden></div>
+  <div class="sr-only" id="liveRegion" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Vendored locally: no CDN, no third-party request at runtime. -->
+  <script src="./vendor/xlsx.full.min.js"></script>
+  <script src="./vendor/exceljs.min.js"></script>
+  <script type="module" src="./assets/js/app.js"></script>
+</body>
+</html>
