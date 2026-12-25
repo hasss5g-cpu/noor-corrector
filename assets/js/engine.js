@@ -9,6 +9,12 @@
 export const OUTPUT_FILENAME = "قاعدة التصحيح الآلي.xlsx";
 export const OUTPUT_SHEET_NAME = "قاعدة التصحيح الآلي";
 export const OUTPUT_HEADERS = ["رقم الطالب", "الاسم", "الصف"];
+export const OUTPUT_ALL_STAGES_FILENAME = "قاعدة التصحيح الآلي - كل المراحل.xlsx";
+export const STAGE_SHEET_DEFINITIONS = Object.freeze([
+  { stageName: "أول متوسط", sheetName: "الصف الأول", tabColor: "FF124C3B" },
+  { stageName: "ثاني متوسط", sheetName: "الصف الثاني", tabColor: "FFD5A34D" },
+  { stageName: "ثالث متوسط", sheetName: "الصف الثالث", tabColor: "FF527B9D" },
+]);
 
 export const STAGE_ORDER = ["أول متوسط", "ثاني متوسط", "ثالث متوسط"];
 export const EDUCATION_ADMINISTRATION = "الإدارة العامة للتعليم بمنطقة مكة المكرمة";
@@ -865,6 +871,145 @@ export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
   worksheet.headerFooter.oddFooter = `&C&"Tahoma,Regular"صفحة &P من &N`;
   worksheet.headerFooter.evenFooter = worksheet.headerFooter.oddFooter;
   worksheet.headerFooter.firstFooter = worksheet.headerFooter.oddFooter;
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  return buffer instanceof Uint8Array ? new Uint8Array(buffer) : new Uint8Array(buffer);
+}
+
+const STAGE_SHEET_TINTS = {
+  "أول متوسط": "FFEAF4EE",
+  "ثاني متوسط": "FFFFF6E3",
+  "ثالث متوسط": "FFEAF1F8",
+};
+
+function addCorrectionStageSheet(workbook, records, definition) {
+  const worksheet = workbook.addWorksheet(definition.sheetName, {
+    properties: { tabColor: { argb: definition.tabColor }, defaultRowHeight: 24 },
+    views: [
+      {
+        rightToLeft: true,
+        state: "frozen",
+        ySplit: 1,
+        showGridLines: false,
+        activeCell: "A2",
+        zoomScale: 100,
+      },
+    ],
+    pageSetup: {
+      paperSize: 9,
+      orientation: "landscape",
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      horizontalCentered: true,
+      verticalCentered: false,
+      printTitlesRow: "1:1",
+      margins: {
+        left: 0.35,
+        right: 0.35,
+        top: 0.55,
+        bottom: 0.55,
+        header: 0.2,
+        footer: 0.2,
+      },
+    },
+  });
+
+  worksheet.columns = [
+    { key: "studentId", width: 19 },
+    { key: "name", width: 44 },
+    { key: "classLabel", width: 23 },
+  ];
+
+  const headerRow = worksheet.addRow(OUTPUT_HEADERS);
+  headerRow.height = 36;
+  headerRow.eachCell({ includeEmpty: true }, (cell) => {
+    applySolidFill(cell, "FF123D33");
+    applyThinBorder(cell, "FF123D33");
+    cell.font = { name: "Tahoma", size: 12, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.alignment = {
+      horizontal: "center",
+      vertical: "middle",
+      readingOrder: "rtl",
+      wrapText: false,
+    };
+    cell.border = {
+      ...cell.border,
+      bottom: { style: "medium", color: { argb: "FFD4A24C" } },
+    };
+  });
+
+  records.forEach((record, index) => {
+    const row = worksheet.addRow([String(record.studentId), record.name, record.classLabel]);
+    row.height = 24;
+    const zebraFill = index % 2 === 1 ? "FFF7FAF8" : "FFFFFFFF";
+    const cells = [row.getCell(1), row.getCell(2), row.getCell(3)];
+
+    cells.forEach((cell, cellIndex) => {
+      applySolidFill(cell, cellIndex === 2 ? STAGE_SHEET_TINTS[record.stageName] || "FFEAF4EE" : zebraFill);
+      applyThinBorder(cell);
+      cell.font = {
+        name: "Tahoma",
+        size: 11,
+        bold: cellIndex === 2,
+        color: { argb: cellIndex === 2 ? "FF124C3B" : "FF1B2F29" },
+      };
+      cell.alignment = {
+        horizontal: cellIndex === 1 ? "right" : "center",
+        vertical: "middle",
+        readingOrder: "rtl",
+        wrapText: false,
+      };
+      cell.numFmt = "@";
+    });
+    row.getCell(1).numFmt = "@";
+  });
+
+  const lastRow = records.length + 1;
+  if (records.length) worksheet.autoFilter = `A1:C${lastRow}`;
+  worksheet.pageSetup.printArea = `A1:C${lastRow}`;
+  worksheet.headerFooter.oddFooter = `&C&"Tahoma,Regular"صفحة &P من &N`;
+  worksheet.headerFooter.evenFooter = worksheet.headerFooter.oddFooter;
+  worksheet.headerFooter.firstFooter = worksheet.headerFooter.oddFooter;
+  return worksheet;
+}
+
+/**
+ * Build the alternate workbook: one worksheet per intermediate stage, named
+ * الصف الأول / الصف الثاني / الصف الثالث. Each sheet contains only that
+ * stage's students with the same styled RTL columns as the single-sheet base.
+ *
+ * @param {ReturnType<typeof parseGuidanceRows>["records"]} records
+ * @param {typeof import("exceljs")} ExcelJS
+ * @param {{ now?: Date }} [options]
+ * @returns {Promise<Uint8Array>}
+ */
+export async function buildAllStagesWorkbook(records, ExcelJS, options = {}) {
+  if (!ExcelJS || typeof ExcelJS.Workbook !== "function") {
+    throw new Error("ExcelJS is not available");
+  }
+  if (!Array.isArray(records) || records.length === 0) {
+    throw new Error("No records to export");
+  }
+
+  const now = options.now instanceof Date ? options.now : new Date();
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "عُبور — مولّد قاعدة التصحيح الآلي";
+  workbook.lastModifiedBy = "عُبور";
+  workbook.created = now;
+  workbook.modified = now;
+  workbook.title = "قاعدة التصحيح الآلي - كل المراحل";
+  workbook.subject = "قاعدة طلاب لكل مراحل المدرسة";
+  workbook.description = "ثلاثة شيتات: الصف الأول، الصف الثاني، الصف الثالث";
+  workbook.keywords = "قاعدة التصحيح الآلي, كل المراحل, ريمارك, نور";
+  workbook.category = "قاعدة طلاب";
+  workbook.company = "عُبور";
+  workbook.manager = "";
+
+  for (const definition of STAGE_SHEET_DEFINITIONS) {
+    const stageRecords = records.filter((record) => record.stageName === definition.stageName);
+    addCorrectionStageSheet(workbook, stageRecords, definition);
+  }
 
   const buffer = await workbook.xlsx.writeBuffer();
   return buffer instanceof Uint8Array ? new Uint8Array(buffer) : new Uint8Array(buffer);

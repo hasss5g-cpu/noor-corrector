@@ -3,10 +3,13 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import {
   GuidanceInputError,
+  OUTPUT_ALL_STAGES_FILENAME,
   OUTPUT_FILENAME,
   OUTPUT_HEADERS,
   OUTPUT_SHEET_NAME,
+  STAGE_SHEET_DEFINITIONS,
   analyzeWorkbook,
+  buildAllStagesWorkbook,
   buildCorrectionWorkbook,
   cleanClassNumber,
   cleanStudentId,
@@ -373,6 +376,66 @@ test("buildCorrectionWorkbook writes one styled RTL sheet with the exact request
 
 test("output filename is the Arabic base name requested by the user", () => {
   assert.equal(OUTPUT_FILENAME, "قاعدة التصحيح الآلي.xlsx");
+});
+
+test("buildAllStagesWorkbook writes الصف الأول/الثاني/الثالث sheets with only each stage's records", async () => {
+  const records = [
+    { studentId: "0012345678", name: "نورة محمد عبد الله الشهري", classLabel: "أول متوسط - 1", stageName: "أول متوسط" },
+    { studentId: "11/127592", name: "شروق عبدالله عثمان", classLabel: "أول متوسط - 2", stageName: "أول متوسط" },
+    { studentId: "1000000002", name: "ليان أحمد عبدالرحمن القحطاني", classLabel: "ثالث متوسط - 2", stageName: "ثالث متوسط" },
+  ];
+  const bytes = await buildAllStagesWorkbook(records, ExcelJS, { now: new Date("2026-01-01T00:00:00Z") });
+  assert.ok(bytes instanceof Uint8Array);
+  assert.ok(bytes.byteLength > 5000);
+
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(Buffer.from(bytes));
+  assert.deepEqual(
+    STAGE_SHEET_DEFINITIONS.map((definition) => definition.sheetName),
+    ["الصف الأول", "الصف الثاني", "الصف الثالث"],
+  );
+  assert.deepEqual(
+    workbook.worksheets.map((sheet) => sheet.name),
+    ["الصف الأول", "الصف الثاني", "الصف الثالث"],
+  );
+  assert.equal(OUTPUT_ALL_STAGES_FILENAME, "قاعدة التصحيح الآلي - كل المراحل.xlsx");
+
+  const [first, second, third] = workbook.worksheets;
+  assert.equal(first.rowCount, 3);
+  assert.equal(second.rowCount, 1);
+  assert.equal(third.rowCount, 2);
+  assert.deepEqual(first.getRow(1).values.slice(1), OUTPUT_HEADERS);
+  assert.deepEqual(second.getRow(1).values.slice(1), OUTPUT_HEADERS);
+  assert.deepEqual(third.getRow(1).values.slice(1), OUTPUT_HEADERS);
+
+  assert.equal(first.getRow(2).getCell(1).value, "0012345678");
+  assert.equal(first.getRow(2).getCell(1).numFmt, "@");
+  assert.equal(first.getRow(2).getCell(2).value, "نورة محمد عبد الله الشهري");
+  assert.equal(first.getRow(2).getCell(3).value, "أول متوسط - 1");
+  assert.equal(first.getRow(3).getCell(1).value, "11/127592");
+  assert.equal(first.getRow(3).getCell(3).value, "أول متوسط - 2");
+  assert.equal(third.getRow(2).getCell(2).value, "ليان أحمد عبدالرحمن القحطاني");
+  assert.equal(third.getRow(2).getCell(3).value, "ثالث متوسط - 2");
+
+  for (const sheet of workbook.worksheets) {
+    assert.equal(sheet.views[0].rightToLeft, true);
+    assert.equal(sheet.views[0].state, "frozen");
+    assert.equal(sheet.views[0].ySplit, 1);
+    assert.equal(sheet.getRow(1).getCell(1).fill.fgColor.argb, "FF123D33");
+    assert.equal(sheet.getRow(1).getCell(1).font.bold, true);
+    assert.deepEqual(
+      sheet.columns.map((column) => column.width),
+      [19, 44, 23],
+    );
+  }
+  assert.equal(String(first.autoFilter), "A1:C3");
+  assert.equal(second.autoFilter, undefined);
+  assert.equal(String(third.autoFilter), "A1:C2");
+  assert.equal(first.pageSetup.printArea, "A1:C3");
+  assert.equal(second.pageSetup.printArea, "A1:C1");
+  assert.equal(first.properties.tabColor.argb, "FF124C3B");
+  assert.equal(second.properties.tabColor.argb, "FFD5A34D");
+  assert.equal(third.properties.tabColor.argb, "FF527B9D");
 });
 
 /* --------------------------------------------------------------------------

@@ -1,8 +1,11 @@
 import {
+  OUTPUT_ALL_STAGES_FILENAME,
   OUTPUT_FILENAME,
   STAGE_ORDER,
+  STAGE_SHEET_DEFINITIONS,
   GuidanceInputError,
   analyzeWorkbook,
+  buildAllStagesWorkbook,
   buildCorrectionWorkbook,
   hijriYearFor,
   nameMatchKey,
@@ -79,6 +82,8 @@ const els = {
   generateNote: $("#generateNote"),
   generateBtn: $("#generateBtn"),
   generateBtnText: $("#generateBtnText"),
+  generateAllStagesBtn: $("#generateAllStagesBtn"),
+  generateAllStagesText: $("#generateAllStagesText"),
   resultBox: $("#resultBox"),
   resultMeta: $("#resultMeta"),
   downloadAgainBtn: $("#downloadAgainBtn"),
@@ -303,6 +308,9 @@ function enterUploadAttempt() {
   els.generateCard.classList.remove("is-busy");
   els.generateBtn.disabled = false;
   els.generateBtnText.textContent = "توليد القاعدة وتنزيلها";
+  els.generateAllStagesBtn.classList.remove("is-busy");
+  els.generateAllStagesBtn.disabled = false;
+  els.generateAllStagesText.textContent = "توليد قاعدة لكل المرحلة";
   els.previewSearch.value = "";
   els.previewBody.replaceChildren();
   hideErrorBox();
@@ -567,10 +575,10 @@ function renderReview() {
   )} مراحل`;
   els.generateTitle.textContent = analysis.canGenerate ? "القاعدة جاهزة للانطلاق." : "القاعدة ليست جاهزة بعد.";
   els.generateDescription.textContent = analysis.canGenerate
-    ? "ملف Excel واحد بثلاثة أعمدة فقط، منسّق ومهيّأ للاستيراد في ريمارك."
+    ? "ملف Excel بثلاثة أعمدة؛ يمكنك توليد ملف واحد، أو 3 شيتات للصف الأول والثاني والثالث."
     : "أصلح الملاحظات المانعة أعلاه ثم ارفع الملف مرة أخرى. لم نحذف أي صف من بياناتك.";
   els.generateNote.textContent = analysis.canGenerate
-    ? "يبدأ التنزيل فورًا، وتُفتح المعاينة في تبويب جديد."
+    ? "الأول: ملف واحد بمعاينة. الثاني: 3 شيتات للصفوف الثلاثة."
     : "لن يبدأ التنزيل قبل إصلاح الملاحظات المانعة.";
   els.generateCard.classList.toggle("generate-card--blocked", !analysis.canGenerate);
   els.generateBtn.disabled = !analysis.canGenerate;
@@ -578,6 +586,12 @@ function renderReview() {
   els.generateBtnText.textContent = analysis.canGenerate
     ? "توليد القاعدة وتنزيلها"
     : "أصلح الملاحظات المانعة أولًا";
+  els.generateAllStagesBtn.disabled = !analysis.canGenerate;
+  els.generateAllStagesBtn.title = analysis.canGenerate
+    ? "ملف Excel بثلاثة شيتات: الصف الأول، الصف الثاني، الصف الثالث."
+    : "أصلح الملاحظات المانعة أولًا";
+  els.generateAllStagesBtn.classList.remove("is-busy");
+  els.generateAllStagesText.textContent = "توليد قاعدة لكل المرحلة";
   els.generateCard.classList.remove("is-busy");
   els.resultBox.hidden = true;
   els.previewSearch.value = "";
@@ -881,6 +895,57 @@ function renderResult(analysis, generated) {
   els.resultBox.focus({ preventScroll: true });
 }
 
+async function generateAllStagesFile() {
+  if (state.generating || state.reading || !state.analysis?.canGenerate) return;
+
+  state.generating = true;
+  const analysis = state.analysis;
+
+  if (els.blockingBox.dataset.kind === "generation") hideBlockingBox();
+  els.generateCard.classList.remove("is-busy");
+  els.generateBtn.disabled = true;
+  els.generateAllStagesBtn.disabled = true;
+  els.generateAllStagesBtn.classList.add("is-busy");
+  els.generateAllStagesText.textContent = "جارٍ تجهيز 3 شيتات…";
+  els.resultBox.hidden = true;
+  setWorkspaceBusy(true);
+  announce("جارٍ توليد قاعدة التصحيح الآلي لكل المراحل بثلاثة شيتات.");
+  await nextPaint();
+
+  let succeeded = false;
+  try {
+    const bytes = await buildAllStagesWorkbook(analysis.records, window.ExcelJS);
+    const blob = new Blob([bytes], { type: XLSX_MIME });
+    const url = URL.createObjectURL(blob);
+    state.objectUrls.add(url);
+    triggerDownload(url, OUTPUT_ALL_STAGES_FILENAME);
+    setStepper("done");
+    succeeded = true;
+
+    const stageSummary = STAGE_SHEET_DEFINITIONS.map((definition) => {
+      const count = analysis.records.filter((record) => record.stageName === definition.stageName).length;
+      return `${definition.sheetName} (${formatNumber(count)})`;
+    }).join(" · ");
+    showToast("تم توليد القاعدة لكل المرحلة: 3 شيتات — الصف الأول والثاني والثالث.", 4600);
+    announce(`تم توليد ${OUTPUT_ALL_STAGES_FILENAME} وتنزيله. الشيتات: ${stageSummary}.`);
+  } catch (error) {
+    console.error("Could not build the all-stages correction workbook:", error);
+    showGenerationError("حدث خطأ أثناء إنشاء قاعدة المراحل. حاول مرة أخرى.");
+    showToast("تعذّر توليد القاعدة لكل المرحلة. حاول مرة أخرى.", 4400);
+    announce("تعذّر توليد القاعدة لكل المرحلة. حاول مرة أخرى.");
+  } finally {
+    state.generating = false;
+    setWorkspaceBusy(false);
+    els.generateAllStagesBtn.classList.remove("is-busy");
+    els.generateAllStagesBtn.disabled = !analysis.canGenerate;
+    els.generateBtn.disabled = !analysis.canGenerate;
+    els.generateCard.classList.remove("is-busy");
+    els.generateAllStagesText.textContent = "توليد قاعدة لكل المرحلة";
+    els.generateBtnText.textContent = state.generated ? "إعادة توليد الملف" : "توليد القاعدة وتنزيلها";
+    if (!succeeded && state.generated) setStepper("done");
+  }
+}
+
 async function generateCorrectionFile() {
   if (state.generating || state.reading || !state.analysis?.canGenerate) return;
 
@@ -900,6 +965,7 @@ async function generateCorrectionFile() {
   if (els.blockingBox.dataset.kind === "generation") hideBlockingBox();
   els.generateCard.classList.add("is-busy");
   els.generateBtn.disabled = true;
+  els.generateAllStagesBtn.disabled = true;
   els.generateBtnText.textContent = "جارٍ تجهيز الملف…";
   els.resultBox.hidden = true;
   setWorkspaceBusy(true);
@@ -975,7 +1041,10 @@ async function generateCorrectionFile() {
     setWorkspaceBusy(false);
     els.generateCard.classList.remove("is-busy");
     els.generateBtn.disabled = !analysis.canGenerate;
+    els.generateAllStagesBtn.disabled = !analysis.canGenerate;
+    els.generateAllStagesBtn.classList.remove("is-busy");
     els.generateBtnText.textContent = succeeded ? "إعادة توليد الملف" : "توليد القاعدة وتنزيلها";
+    els.generateAllStagesText.textContent = "توليد قاعدة لكل المرحلة";
     if (!succeeded) setStepper(2);
   }
 }
@@ -1524,6 +1593,7 @@ function boot() {
 
   els.previewSearch.addEventListener("input", filterPreview);
   els.generateBtn.addEventListener("click", generateCorrectionFile);
+  els.generateAllStagesBtn.addEventListener("click", generateAllStagesFile);
   els.downloadAgainBtn.addEventListener("click", downloadAgain);
   els.openPreviewBtn.addEventListener("click", openGeneratedPreview);
 
