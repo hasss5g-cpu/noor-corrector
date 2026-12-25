@@ -716,7 +716,7 @@ function buildPreviewDocument(analysis, generatedAt, excelUrl) {
   const checkIcon = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
 
   const stageClass = (stageName) =>
-    stageName === STAGE_ORDER[1] ? " class-pill class-pill--second" : stageName === STAGE_ORDER[2] ? " class-pill class-pill--third" : "class-pill";
+    stageName === STAGE_ORDER[1] ? "class-pill class-pill--second" : stageName === STAGE_ORDER[2] ? "class-pill class-pill--third" : "class-pill";
 
   const rowsHtml = analysis.records
     .map((record) => {
@@ -1009,6 +1009,10 @@ function boot() {
   window.addEventListener("dragleave", (event) => {
     if (!dragHasFiles(event)) return;
     event.preventDefault();
+    if (!event.relatedTarget) {
+      clearDragState();
+      return;
+    }
     state.dragDepth = Math.max(0, state.dragDepth - 1);
     if (state.dragDepth === 0) clearDragState();
   });
