@@ -69,7 +69,7 @@
     <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></symbol>
   </svg>
 
-  <header class="site-header">
+  <header class="site-header site-header--simple">
     <div class="container site-header__inner">
       <a class="brand" href="./" aria-label="عُبور — الصفحة الرئيسية">
         <span class="brand__mark" aria-hidden="true">
@@ -89,125 +89,23 @@
       </a>
 
       <nav class="site-nav" aria-label="التنقل الرئيسي">
+        <a href="#tool">التحويل</a>
         <a href="#reports">كشوف الرصد</a>
-        <a href="#how">كيف يعمل</a>
-        <a href="#rules">القواعد</a>
-        <a href="#privacy">الخصوصية</a>
-        <a href="#faq">الأسئلة</a>
+        <a href="https://github.com/hasss5g-cpu/noor-corrector" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
-
-      <a class="btn btn--header" href="#tool">
-        ابدأ التحويل
-        <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
-      </a>
     </div>
   </header>
 
   <main id="main">
     <!-- ================================================================
-         HERO
-    ================================================================= -->
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero__glow hero__glow--one" aria-hidden="true"></div>
-      <div class="hero__glow hero__glow--two" aria-hidden="true"></div>
-      <div class="container hero__inner">
-        <div class="hero__copy">
-          <p class="eyebrow eyebrow--hero">
-            <span class="eyebrow__spark" aria-hidden="true"></span>
-            تحويل مباشر من نور إلى ريمارك
-          </p>
-          <h1 id="hero-title">
-            قاعدتك من نور،
-            <span class="hero__accent">
-              جاهزة للتصحيح.
-              <svg class="hero__underline" viewBox="0 0 390 20" preserveAspectRatio="none" aria-hidden="true"><path d="M4 14C100 4 270 4 386 11" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>
-            </span>
-          </h1>
-          <p class="hero__lead">
-            ارفع ملف الإرشاد، ودع <strong>عُبور</strong> ينظّف الأسماء ويرتّب الصفوف ويجهّز قاعدة Excel رباعية جاهزة لريمارك — خلال ثوانٍ، وبيانات طلابك <strong>لا تغادر جهازك</strong>.
-          </p>
-          <div class="hero__actions">
-            <a class="btn btn--lime btn--hero" href="#tool">
-              <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
-              حوّل قاعدتك الآن
-            </a>
-            <a class="btn btn--ghost-light btn--hero" href="#how">
-              اكتشف كيف يعمل
-              <svg class="icon" aria-hidden="true"><use href="#i-arrow-down"></use></svg>
-            </a>
-          </div>
-          <ul class="hero__trust" aria-label="مزايا الأداة">
-            <li><span class="trust-check" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span> بدون رفع أو تسجيل</li>
-            <li><span class="trust-check" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span> يدعم XLS و XLSX</li>
-            <li><span class="trust-check" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span> جاهز لريمارك</li>
-          </ul>
-        </div>
-
-        <div class="hero-art" aria-hidden="true">
-          <div class="hero-art__orbit hero-art__orbit--a"></div>
-          <div class="hero-art__orbit hero-art__orbit--b"></div>
-          <div class="hero-art__ring hero-art__ring--a"></div>
-          <div class="hero-art__ring hero-art__ring--b"></div>
-
-          <div class="sheet sheet--source">
-            <div class="sheet__bar">
-              <span class="sheet__label"><span class="sheet__dot"></span> قاعدة الإرشاد · نور</span>
-              <span class="sheet__tag sheet__tag--source">توضيحي</span>
-            </div>
-            <div class="mini-table mini-table--source">
-              <div class="mini-table__head"><span>اسم الطالب</span><span>المرحلة</span><span>الفصل</span></div>
-              <div class="mini-row"><span>ريماز بنت فيصل بن عبد الله - الرشيدي</span><span>0720</span><span>1</span></div>
-              <div class="mini-row"><span>تالين أحمد عبد الرحمن - السبيعي</span><span>0820</span><span>2</span></div>
-              <div class="mini-row"><span>معاذ عبد الوهاب ناصر القرني</span><span>0920</span><span>4</span></div>
-            </div>
-            <div class="sheet__foot sheet__foot--source">
-              <span>3 أوراق</span><span>بيانات غير منظّفة</span>
-            </div>
-          </div>
-
-          <div class="transfer-pill">
-            <span class="transfer-pill__icon"><svg class="icon"><use href="#i-sparkles"></use></svg></span>
-            تحويل فوري
-          </div>
-
-          <div class="sheet sheet--result">
-            <div class="sheet__bar">
-              <span class="sheet__label"><span class="sheet__xlsx">XLSX</span> قاعدة التصحيح الآلي</span>
-              <span class="sheet__tag sheet__tag--ok"><svg class="icon"><use href="#i-check"></use></svg> جاهزة</span>
-            </div>
-            <div class="mini-table mini-table--result">
-              <div class="mini-table__head"><span>رقم الطالب</span><span>الاسم</span><span>الصف</span></div>
-              <div class="mini-row"><span class="mini-id">1000000001</span><span>ريماز فيصل عبد الله الرشيدي</span><span class="mini-class">أول متوسط - 1</span></div>
-              <div class="mini-row"><span class="mini-id">1000000002</span><span>تالين أحمد عبد الرحمن السبيعي</span><span class="mini-class mini-class--gold">ثاني متوسط - 2</span></div>
-              <div class="mini-row"><span class="mini-id">1000000003</span><span>معاذ عبد الوهاب ناصر القرني</span><span class="mini-class mini-class--blue">ثالث متوسط - 4</span></div>
-            </div>
-            <div class="sheet__foot">
-              <span><svg class="icon"><use href="#i-check"></use></svg> 3 أعمدة فقط</span>
-              <span><svg class="icon"><use href="#i-check"></use></svg> من اليمين لليسار</span>
-            </div>
-          </div>
-
-          <div class="art-sticker">
-            <strong>4</strong>
-            <span>أسماء فقط<br>لكل طالب</span>
-          </div>
-          <span class="art-spark art-spark--one"></span>
-          <span class="art-spark art-spark--two"></span>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================
          WORKSPACE / THE TOOL
     ================================================================= -->
     <section class="section workspace-section" id="tool" aria-labelledby="tool-title">
       <div class="container">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> مساحة العمل</p>
-            <h2 id="tool-title">جاهز؟ ابدأ بملف الإرشاد.</h2>
-          </div>
-          <p class="section-heading__lead">ثلاث خطوات قصيرة، ونتيجتك أمامك. كل شيء يحدث داخل هذا المتصفح.</p>
+        <div class="page-intro">
+          <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> من نور إلى ريمارك</p>
+          <h1 id="tool-title">حوّل قاعدة الإرشاد إلى قاعدة التصحيح الآلي.</h1>
+          <p>ارفع ملف نور، راجع البيانات، ثم نزّل قاعدة Excel أو أنشئ كشوف الرصد — تتم المعالجة داخل متصفحك.</p>
         </div>
 
         <div class="workspace" id="workspace" data-view="empty" aria-busy="false">
@@ -470,10 +368,10 @@
       <div class="container">
         <div class="section-heading">
           <div>
-            <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> أداة إضافية</p>
-            <h2 id="reports-title">كشوف الرصد… جاهزة للطباعة.</h2>
+            <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> الخطوة الثانية</p>
+            <h2 id="reports-title">كشوف الرصد</h2>
           </div>
-          <p class="section-heading__lead">اختر المرحلة والصف والمادة، وننشئ كشف رصد رسميًا بالطلاب ودرجة الاختبار، باسم مدرستك من الورقة الأولى.</p>
+          <p class="section-heading__lead">اختر المرحلة والصف والمادة، ثم نزّل كشف الرصد أو اطبع جميع صفوف المرحلة.</p>
         </div>
 
         <div class="observation-panel" id="observationPanel" data-state="locked">
@@ -596,287 +494,12 @@
       </div>
     </section>
 
-    <!-- ================================================================
-         HOW IT WORKS
-    ================================================================= -->
-    <section class="section how-section" id="how" aria-labelledby="how-title">
-      <div class="container">
-        <div class="section-heading section-heading--center">
-          <div>
-            <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> ثلاث خطوات</p>
-            <h2 id="how-title">من الملف إلى القاعدة… بلا تعقيد.</h2>
-          </div>
-          <p class="section-heading__lead">صُمّمت عُبور لتختصر الطريق، لا لتضيف عليه خطوات.</p>
-        </div>
-
-        <ol class="how-grid">
-          <li class="how-card">
-            <div class="how-card__top">
-              <span class="how-card__number">01</span>
-              <span class="how-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-upload"></use></svg></span>
-            </div>
-            <h3>ارفع ملف الإرشاد</h3>
-            <p>اسحب ملف <span class="ltr">XLS</span> أو <span class="ltr">XLSX</span> وأفلته هنا، أو اختره من جهازك. لا حساب، ولا تسجيل، ولا رفع للسحابة.</p>
-          </li>
-          <li class="how-card how-card--featured">
-            <div class="how-card__top">
-              <span class="how-card__number">02</span>
-              <span class="how-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-eye"></use></svg></span>
-            </div>
-            <h3>راجع ما فهمه عُبور</h3>
-            <p>اطّلع على عدد الطلاب والشعب وتوزيع المراحل، وعاين الأسماء قبل التوليد. أي ملاحظة بيانات تظهر لك بوضوح.</p>
-          </li>
-          <li class="how-card">
-            <div class="how-card__top">
-              <span class="how-card__number">03</span>
-              <span class="how-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-download"></use></svg></span>
-            </div>
-            <h3>ولّد قاعدتك الجديدة</h3>
-            <p>ينزل ملف <span class="ltr">قاعدة التصحيح الآلي.xlsx</span> مباشرةً، وتُفتح معاينة منسّقة له في تبويب جديد.</p>
-          </li>
-        </ol>
-      </div>
-    </section>
-
-    <!-- ================================================================
-         RULES
-    ================================================================= -->
-    <section class="section rules-section" id="rules" aria-labelledby="rules-title">
-      <div class="container">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> قواعد واضحة</p>
-            <h2 id="rules-title">كل تفصيلة… محسوبة.</h2>
-          </div>
-          <p class="section-heading__lead">لا اجتهاد في بيانات الطلاب. هذه هي القواعد التي يطبّقها عُبور بالترتيب.</p>
-        </div>
-
-        <div class="rules-layout">
-          <ol class="rules-list">
-            <li class="rule">
-              <span class="rule__num">01</span>
-              <div class="rule__copy">
-                <h3>ورقة واحدة فقط</h3>
-                <p>تُقرأ الورقة الثانية (العناوين في الصف الرابع عادةً)، ثم تُستبعد الورقتان الأولى والثالثة من الناتج. لا تُنقل الهواتف ولا البيانات الإدارية.</p>
-              </div>
-            </li>
-            <li class="rule">
-              <span class="rule__num">02</span>
-              <div class="rule__copy">
-                <h3>تنظيف دقيق للأسماء</h3>
-                <p>إزالة الفراغات الزائدة من البداية والنهاية وبين الكلمات، وحذف الشرطات بجميع أشكالها، ثم حذف الكلمات: <strong>بن، بنت، ابن، ابنة</strong>. لا تُلمس بقية الحروف.</p>
-              </div>
-            </li>
-            <li class="rule">
-              <span class="rule__num">03</span>
-              <div class="rule__copy">
-                <h3>رباعي… مع حفظ المركّب</h3>
-                <p>يبقى الاسم الأول واسم الأب واسم الجد واللقب. الأسماء المركّبة مثل <strong>عبد الله، عبد الرحمن، أبو بكر، شمس الدين، نور الدين، آل ياسين</strong> تُحسب اسمًا واحدًا. إن تجاوز الاسم أربعة أسماء، يُحذف ما بين الجد واللقب.</p>
-              </div>
-            </li>
-            <li class="rule">
-              <span class="rule__num">04</span>
-              <div class="rule__copy">
-                <h3>المرحلة + الفصل = الصف</h3>
-                <p>رموز المرحلة <span class="code-chip">07</span> و<span class="code-chip">08</span> و<span class="code-chip">09</span> تعني أول متوسط وثاني متوسط وثالث متوسط. تُقبل الصيغتان <span class="code-chip">0720</span> و<span class="code-chip">0730</span> وما يماثلهما، ثم يُدمج الاسم مع الفصل: <strong>أول متوسط - 1</strong>.</p>
-              </div>
-            </li>
-            <li class="rule">
-              <span class="rule__num">05</span>
-              <div class="rule__copy">
-                <h3>عربي… من اليمين لليسار</h3>
-                <p>الورقة باتجاه RTL، والأعمدة من اليمين هي: <strong>رقم الطالب</strong>، ثم <strong>الاسم</strong>، ثم <strong>الصف</strong>. رقم الطالب يبقى نصًا كما ورد، بأصفاره البادئة ورموزه.</p>
-              </div>
-            </li>
-            <li class="rule">
-              <span class="rule__num">06</span>
-              <div class="rule__copy">
-                <h3>XLSX جاهز فورًا</h3>
-                <p>ملف Excel منسّق وقابل للطباعة باسم <strong>قاعدة التصحيح الآلي.xlsx</strong>، مع تثبيت صف العناوين وتصفية الأعمدة وتلوين هادئ للمراحل.</p>
-              </div>
-            </li>
-          </ol>
-
-          <aside class="example-card" aria-label="مثال على التحويل">
-            <div class="example-card__top">
-              <span><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg> مثال تحويلي</span>
-              <span class="example-card__badge">تلقائي</span>
-            </div>
-            <div class="example-step example-step--before">
-              <span class="example-step__label">قبل</span>
-              <dl>
-                <div><dt>الاسم في نور — مثال توضيحي</dt><dd>ريماز بنت فيصل بن عبد الله - الرشيدي</dd></div>
-                <div><dt>المرحلة / الفصل</dt><dd><span class="ltr">0720 / 1</span></dd></div>
-              </dl>
-            </div>
-            <div class="example-flow" aria-hidden="true">
-              <span></span>
-              <svg class="icon"><use href="#i-arrow-down"></use></svg>
-              <span></span>
-            </div>
-            <div class="example-step example-step--after">
-              <span class="example-step__label">بعد</span>
-              <dl>
-                <div><dt>الاسم في القاعدة</dt><dd>ريماز فيصل <mark>عبد الله</mark> الرشيدي</dd></div>
-                <div><dt>الصف</dt><dd>أول متوسط - 1</dd></div>
-              </dl>
-            </div>
-            <p class="example-card__note"><span aria-hidden="true">✦</span> «عبد الله» اسم مركّب، لذا بقي كما هو ولم يُحسب اسمين.</p>
-          </aside>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================
-         PRIVACY
-    ================================================================= -->
-    <section class="section privacy-section" id="privacy" aria-labelledby="privacy-title">
-      <div class="container">
-        <div class="privacy-panel">
-          <div class="privacy-panel__glow" aria-hidden="true"></div>
-          <div class="privacy-copy">
-            <p class="eyebrow eyebrow--on-dark"><span class="eyebrow__line" aria-hidden="true"></span> الخصوصية أولًا</p>
-            <h2 id="privacy-title">بيانات طلابك تبقى<br>في متصفحك.</h2>
-            <p class="privacy-lead">لا يُرفع ملف الإرشاد إلى عُبور، ولا يُرسل إلى أي خدمة. يقرأ المتصفح ملف Excel، يحوّله، ثم ينشئ الملف الجديد على جهازك مباشرةً.</p>
-            <ul class="privacy-points">
-              <li><span aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span> لا حسابات ولا تسجيل دخول</li>
-              <li><span aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span> لا تتبّع ولا ملفات تعريف ارتباط</li>
-              <li><span aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span> لا تخزين للملف أو لبياناته بعد إغلاق الصفحة</li>
-            </ul>
-            <p class="privacy-libraries">حتى الخطوط ومكتبات Excel مستضافة مع الصفحة، بلا اتصال بأطراف خارجية.</p>
-          </div>
-
-          <div class="privacy-receipt" aria-label="ملخص الخصوصية">
-            <div class="privacy-receipt__head">
-              <span><span class="receipt-dot" aria-hidden="true"></span> ملخص الخصوصية</span>
-              <span class="receipt-status"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg> محلي</span>
-            </div>
-            <div class="privacy-receipt__big">
-              <strong>0</strong>
-              <span>بايت يُرسل<br>من ملفك</span>
-            </div>
-            <dl class="privacy-receipt__rows">
-              <div><dt>مكان التحويل</dt><dd>داخل متصفحك</dd></div>
-              <div><dt>اتصال خارجي أثناء التحويل</dt><dd>لا يوجد</dd></div>
-              <div><dt>حفظ دائم للبيانات</dt><dd>لا يوجد</dd></div>
-            </dl>
-            <div class="privacy-receipt__seal">
-              <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
-              مفتاح ملفك لا يترك جهازك
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================
-         FAQ
-    ================================================================= -->
-    <section class="section faq-section" id="faq" aria-labelledby="faq-title">
-      <div class="container faq-layout">
-        <div class="faq-intro">
-          <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> أسئلة شائعة</p>
-          <h2 id="faq-title">قبل أن تبدأ…</h2>
-          <p>جمعنا أكثر ما يُسأل عن التحويل والملف الناتج. إن لم تجد إجابتك، فالتفاصيل كاملة في دليل الاستخدام.</p>
-          <a class="faq-intro__link" href="https://github.com/hasss5g-cpu/noor-corrector#readme" target="_blank" rel="noopener noreferrer">
-            <svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg>
-            دليل الاستخدام على GitHub
-            <svg class="icon icon--small" aria-hidden="true"><use href="#i-external"></use></svg>
-          </a>
-        </div>
-
-        <div class="faq-list">
-          <details class="faq-item" name="faq" open>
-            <summary>هل تُرفع قاعدة الإرشاد إلى الإنترنت؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
-            <div class="faq-answer">
-              <p>لا. يبدأ العمل بعد تحميل الصفحة فقط، ثم يجري قراءة ملف Excel وتحويله وإنشاء الملف الجديد داخل متصفحك. لا تُرسل محتويات الملف إلى أي خادم، ولا تحتفظ عُبور بنسخة منه.</p>
-            </div>
-          </details>
-          <details class="faq-item" name="faq">
-            <summary>ما بنية الملف الذي تتوقعه الأداة؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
-            <div class="faq-answer">
-              <p>تصدير قاعدة الإرشاد القياسي من نور: ثلاثة أوراق، والبيانات في الورقة الثانية. يبدأ صف العناوين عادةً في الصف الرابع، وأعمدته المطلوبة: <strong>اسم الطالب، رقم الطالب، رقم الصف، الفصل</strong>. يتعرّف عُبور على العناوين تلقائيًا حتى لو اختلف موضعها قليلًا، ولا يستخدم عمود الجوال.</p>
-            </div>
-          </details>
-          <details class="faq-item" name="faq">
-            <summary>كيف تُجهّز كشوف الرصد؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
-            <div class="faq-answer">
-              <p>بعد رفع قاعدة الإرشاد، انتقل إلى قسم <strong>كشوف الرصد</strong> واختر المرحلة والصف والمادة، ويمكنك تحديد الفترة الدراسية أو تركها للتعبئة اليدوية. يُقرأ اسم المدرسة من الورقة الأولى، ويُحدَّث العام الدراسي الهجري تلقائيًا حسب تاريخ اليوم. كل شعبة في صفحة A4 واحدة مهما كثر عدد الطلاب، ويحتوي الكشف: الرقم المسلسل، رقم الطالب، اسم الطالب، خانة صغيرة لدرجة الاختبار، وعمود ملاحظات على اليسار، مع أسطر: رصده / أملاه / راجعه والتوقيع. يمكنك تنزيل الصف المختار أو كل الصفوف في PDF واحد، أو الضغط على <strong>«طباعة جميع كشوف صفوف المرحلة»</strong> لفتحها كلها في نافذة طباعة واحدة.</p>
-            </div>
-          </details>
-          <details class="faq-item" name="faq">
-            <summary>كيف تتعامل الأداة مع الأسماء الطويلة أو المركّبة؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
-            <div class="faq-answer">
-              <p>بعد حذف «بن» و«بنت» و«ابن» و«ابنة»، تُحسب الأسماء المركّبة اسمًا واحدًا، مثل: عبد الله، عبد الرحمن، أبو بكر، أم كلثوم، شمس الدين، نور الدين، ضيف الله، آل ياسين. إذا بقي أكثر من أربعة أسماء، نحتفظ بالاسم الأول واسم الأب واسم الجد ثم اللقب (آخر اسم)، ونحذف الزوائد الوسطى. وإذا كان الاسم أقصر من أربعة، يبقى كما هو ولا نخترع له أسماء.</p>
-            </div>
-          </details>
-          <details class="faq-item" name="faq">
-            <summary>لماذا تظهر ملاحظات على بعض أرقام الطلاب أو الأسماء الثلاثية؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
-            <div class="faq-answer">
-              <p>هذه تنبيهات للمراجعة فقط، ولا تمنع التوليد. رقم الطالب المتوقع عشرة أرقام، وبعض الملفات قد تحتوي أرقامًا أقصر أو برموز؛ نحفظها كما وردت ولا «نصلحها» بالتخمين. كذلك لا نضيف أسماء ناقصة. تظهر الحالات في تقرير الملاحظات مع أرقام صفوفها في المصدر. المشكلات المانعة فقط، مثل فقدان رقم الطالب أو تكراره أو رمز مرحلة غير معروف، توقف التوليد.</p>
-            </div>
-          </details>
-          <details class="faq-item" name="faq">
-            <summary>هل يُفتح الملف في Excel تلقائيًا بعد التوليد؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
-            <div class="faq-answer">
-              <p>يبدأ تنزيل ملف <strong>XLSX</strong> مباشرةً، وتُفتح له معاينة منسّقة في تبويب جديد. المتصفحات لا تسمح لموقع ويب بتشغيل تطبيق Excel على جهازك تلقائيًا؛ لذا افتح الملف المنزّل من مجلد التنزيلات متى أردت العمل عليه داخل Excel. زر «فتح المعاينة» يبقى متاحًا في صفحة النتيجة.</p>
-            </div>
-          </details>
-          <details class="faq-item" name="faq">
-            <summary>هل «عُبور» أداة رسمية تابعة لنور أو ريمارك؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
-            <div class="faq-answer">
-              <p>لا. عُبور أداة مستقلة صُمّمت لتسهيل تجهيز قاعدة التصحيح الآلي، وليست تابعة لوزارة التعليم أو نظام نور أو ريمارك. راجع دائمًا القاعدة الناتجة قبل الاستيراد، خصوصًا عند وجود ملاحظات بيانات.</p>
-            </div>
-          </details>
-        </div>
-      </div>
-    </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <div class="site-footer__top">
-        <div class="site-footer__brand">
-          <a class="brand brand--footer" href="./" aria-label="عُبور — الصفحة الرئيسية">
-            <span class="brand__mark" aria-hidden="true">
-              <svg viewBox="0 0 48 48">
-                <rect width="48" height="48" rx="14" fill="#DDF29A"/>
-                <path d="M14 10h13l7 7v20H14z" fill="#103C2F"/>
-                <path d="M27 10v7h7" fill="none" stroke="#F3E2BA" stroke-width="2.4" stroke-linejoin="round"/>
-                <path d="M19 23h10M19 28h7" fill="none" stroke="#F9F4E7" stroke-width="2.2" stroke-linecap="round"/>
-                <circle cx="34" cy="34" r="8.5" fill="#D8A54A" stroke="#103C2F" stroke-width="2.5"/>
-                <path d="m30 34 2.8 2.8 4.8-5.6" fill="none" stroke="#103C2F" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </span>
-            <span class="brand__text">
-              <span class="brand__name">عُبور</span>
-              <span class="brand__tagline">من نور إلى ريمارك</span>
-            </span>
-          </a>
-          <p>أداة عربية هادئة تختصر طريق قاعدة التصحيح الآلي، وتحترم خصوصية بيانات الطلاب.</p>
-        </div>
-        <nav class="site-footer__nav" aria-label="روابط التذييل">
-          <div>
-            <strong>الموقع</strong>
-            <a href="#tool">مساحة العمل</a>
-            <a href="#reports">كشوف الرصد</a>
-            <a href="#how">كيف يعمل</a>
-            <a href="#rules">القواعد</a>
-            <a href="#faq">الأسئلة</a>
-          </div>
-          <div>
-            <strong>المشروع</strong>
-            <a href="https://github.com/hasss5g-cpu/noor-corrector" target="_blank" rel="noopener noreferrer">المصدر على GitHub <svg class="icon icon--small" aria-hidden="true"><use href="#i-external"></use></svg></a>
-            <a href="https://github.com/hasss5g-cpu/noor-corrector#readme" target="_blank" rel="noopener noreferrer">دليل الاستخدام <svg class="icon icon--small" aria-hidden="true"><use href="#i-external"></use></svg></a>
-            <a href="https://github.com/hasss5g-cpu/noor-corrector/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">الترخيص <svg class="icon icon--small" aria-hidden="true"><use href="#i-external"></use></svg></a>
-          </div>
-        </nav>
-      </div>
-      <div class="site-footer__bottom">
-        <span>© <span id="year">2026</span> عُبور. جميع الحقوق محفوظة.</span>
-        <span>أداة مستقلة غير تابعة لوزارة التعليم أو نظام نور أو ريمارك.</span>
-        <span class="footer-local"><span aria-hidden="true"></span> يعمل محليًا بالكامل</span>
-      </div>
+  <footer class="site-footer site-footer--simple">
+    <div class="container site-footer__simple">
+      <span>© <span id="year">2026</span> عُبور — أداة مستقلة غير تابعة لوزارة التعليم أو نظام نور أو ريمارك.</span>
+      <span><a href="https://github.com/hasss5g-cpu/noor-corrector" target="_blank" rel="noopener noreferrer">المصدر على GitHub</a> · يعمل محليًا بالكامل</span>
     </div>
   </footer>
 
