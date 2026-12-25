@@ -20,7 +20,12 @@ import {
   stageNameFromCode,
   toLatinDigits,
 } from "../assets/js/engine.js";
-import { paginateObservationGroups } from "../assets/js/observation-sheets.js";
+import {
+  SIGNATURE_DOT_COUNT,
+  SIGNATURE_ROLES,
+  paginateObservationGroups,
+  signatureDotCenters,
+} from "../assets/js/observation-sheets.js";
 
 const require = createRequire(import.meta.url);
 const XLSX = require("../vendor/xlsx.full.min.js");
@@ -476,4 +481,16 @@ test("observationFileName produces safe Arabic names for single and combined she
     observationFileName({ stageName: "ثاني متوسط", classLabel: "ثاني متوسط - 2", subject: 'رياضيات/إضافية: "أ"' }),
     "كشف الرصد - ثاني متوسط - 2 - رياضيات - إضافية - أ.pdf",
   );
+});
+
+test("signature lines use exactly 25 dots after each role and before التوقيع", () => {
+  assert.equal(SIGNATURE_DOT_COUNT, 25);
+  assert.deepEqual(SIGNATURE_ROLES, ["رصده", "أملاه", "راجعه"]);
+  const centers = signatureDotCenters(500);
+  assert.equal(centers.length, 25);
+  assert.equal(centers[0], 500);
+  assert.ok(Math.abs(centers[24] - (500 - 24 * 4.8)) < 1e-9);
+  for (let index = 1; index < centers.length; index += 1) {
+    assert.ok(Math.abs(centers[index - 1] - centers[index] - 4.8) < 1e-9);
+  }
 });

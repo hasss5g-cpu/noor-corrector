@@ -23,6 +23,9 @@ export const REPORT_PAGE = Object.freeze({
 });
 
 export const REPORT_RENDER_SCALE = 3;
+export const SIGNATURE_DOT_COUNT = 25;
+export const SIGNATURE_DOT_GAP = 4.8;
+export const SIGNATURE_ROLES = Object.freeze(["رصده", "أملاه", "راجعه"]);
 
 const BODY_FONT = '"IBM Plex Sans Arabic", Tahoma, sans-serif';
 const DISPLAY_FONT = 'Alexandria, "IBM Plex Sans Arabic", Tahoma, sans-serif';
@@ -411,37 +414,38 @@ function drawTable(ctx, page) {
 
 function drawSignatureLine(ctx, role, baseline) {
   const { margin, width } = REPORT_PAGE;
-  const left = margin;
   const right = width - margin;
   const roleText = `${role} /`;
   const signText = "التوقيع";
+  const fontSize = 10.5;
+
+  ctx.save();
+  setFont(ctx, 600, fontSize);
+  ctx.direction = "rtl";
+  const roleWidth = ctx.measureText(roleText).width;
+  ctx.restore();
+
+  // Exactly 25 dots follow each role label, with "التوقيع" directly after
+  // the last dot. Keep the whole phrase right-aligned like the rest of the form.
+  const dotCenters = signatureDotCenters(right - roleWidth - 9);
+  const signRightX = dotCenters[dotCenters.length - 1] - 10;
 
   drawText(ctx, roleText, right, baseline, {
     weight: 600,
-    size: 10.5,
+    size: fontSize,
     color: COLORS.inkSoft,
     align: "right",
   });
-  drawText(ctx, signText, left, baseline, {
+  drawText(ctx, signText, signRightX, baseline, {
     weight: 600,
-    size: 10.5,
+    size: fontSize,
     color: COLORS.inkSoft,
-    align: "left",
+    align: "right",
   });
 
   ctx.save();
-  setFont(ctx, 600, 10.5);
-  ctx.direction = "rtl";
-  const roleWidth = ctx.measureText(roleText).width;
-  ctx.direction = "ltr";
-  const signWidth = ctx.measureText(signText).width;
-  ctx.restore();
-
-  const startX = right - roleWidth - 9;
-  const endX = left + signWidth + 13;
-  ctx.save();
   ctx.fillStyle = "#73877d";
-  for (let x = startX; x >= endX; x -= 4.8) {
+  for (const x of dotCenters) {
     ctx.beginPath();
     ctx.arc(x, baseline - 3.25, 0.92, 0, Math.PI * 2);
     ctx.fill();
@@ -449,8 +453,13 @@ function drawSignatureLine(ctx, role, baseline) {
   ctx.restore();
 }
 
+/** Center positions of the exact number of signature dots, in RTL order. */
+export function signatureDotCenters(startX) {
+  return Array.from({ length: SIGNATURE_DOT_COUNT }, (_, index) => startX - index * SIGNATURE_DOT_GAP);
+}
+
 function drawSignatures(ctx) {
-  ["رصده", "أملاه", "راجعه"].forEach((role, index) => {
+  SIGNATURE_ROLES.forEach((role, index) => {
     drawSignatureLine(ctx, role, REPORT_PAGE.signatureBaselines[index]);
   });
 }
