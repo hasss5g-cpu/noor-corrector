@@ -14,7 +14,6 @@ export const STAGE_ORDER = ["أول متوسط", "ثاني متوسط", "ثال�
 export const EDUCATION_ADMINISTRATION = "الإدارة العامة للتعليم بمنطقة مكة المكرمة";
 export const EDUCATION_UNIT = "وحدة المرحلة المتوسطة";
 export const ACADEMIC_TIME_ZONE = "Asia/Riyadh";
-export const OBSERVATION_ROWS_PER_PAGE = 34;
 
 const STAGE_RULES = [
   { pattern: /^0?7(?:\d{2})?$/, name: "أول متوسط" },

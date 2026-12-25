@@ -7,21 +7,19 @@
  * No student data leaves the browser.
  */
 
-import {
-  ACADEMIC_TIME_ZONE,
-  EDUCATION_ADMINISTRATION,
-  EDUCATION_UNIT,
-  OBSERVATION_ROWS_PER_PAGE,
-} from "./engine.js";
+import { EDUCATION_ADMINISTRATION, EDUCATION_UNIT } from "./engine.js";
 
 export const REPORT_PAGE = Object.freeze({
   width: 794,
   height: 1123,
   margin: 44,
-  tableTop: 248,
-  headerHeight: 33,
-  rowHeight: 22.8,
-  footerRule: 1074,
+  tableTop: 236,
+  headerHeight: 31,
+  baseRowHeight: 22.8,
+  maxTableBottom: 1000,
+  signatureBaselines: Object.freeze([1017, 1035, 1053]),
+  footerRule: 1076,
+  footerBaseline: 1096,
 });
 
 export const REPORT_RENDER_SCALE = 3;
@@ -43,22 +41,18 @@ const COLORS = Object.freeze({
   headerText: "#ffffff",
 });
 
-export function paginateObservationGroups(groups, rowsPerPage = OBSERVATION_ROWS_PER_PAGE) {
-  const pages = [];
-  for (const group of groups || []) {
-    const total = group.students?.length || 0;
-    if (!total) continue;
-    const classPageCount = Math.ceil(total / rowsPerPage);
-    for (let index = 0; index < classPageCount; index += 1) {
-      pages.push({
-        group,
-        students: group.students.slice(index * rowsPerPage, (index + 1) * rowsPerPage),
-        startSerial: index * rowsPerPage + 1,
-        classPageIndex: index,
-        classPageCount,
-      });
-    }
-  }
+/**
+ * Each class always occupies exactly one page, regardless of its roll size.
+ * The table on that page shrinks its rows automatically to contain everyone.
+ */
+export function paginateObservationGroups(groups) {
+  const pages = (groups || [])
+    .filter((group) => (group.students?.length || 0) > 0)
+    .map((group) => ({
+      group,
+      students: group.students,
+      startSerial: 1,
+    }));
   return pages.map((page, index) => ({
     ...page,
     pageNumber: index + 1,
@@ -246,19 +240,18 @@ function drawHeader(ctx, page, options) {
   ctx.strokeStyle = COLORS.line;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(margin, 170);
-  ctx.lineTo(width - margin, 170);
+  ctx.moveTo(margin, 165);
+  ctx.lineTo(width - margin, 165);
   ctx.stroke();
   ctx.strokeStyle = COLORS.gold;
   ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(width / 2 - 35, 170);
-  ctx.lineTo(width / 2 + 35, 170);
+  ctx.moveTo(width / 2 - 35, 165);
+  ctx.lineTo(width / 2 + 35, 165);
   ctx.stroke();
   ctx.restore();
 
-  const title = page.classPageIndex > 0 ? "كشف الرصد (تابع)" : "كشف الرصد";
-  drawText(ctx, title, width / 2, 211, {
+  drawText(ctx, "كشف الرصد", width / 2, 200, {
     weight: 700,
     size: 27,
     color: COLORS.pineDeep,
@@ -267,9 +260,9 @@ function drawHeader(ctx, page, options) {
   });
 
   const subtitle = `الصف / ${page.group.classLabel}    •    المادة / ${options.subject || "................"}    •    عدد الطلاب / ${page.group.students.length}`;
-  drawText(ctx, subtitle, width / 2, 235, {
+  drawText(ctx, subtitle, width / 2, 222, {
     weight: 500,
-    size: 12.2,
+    size: 12,
     color: COLORS.muted,
     align: "center",
     maxWidth: width - margin * 2,
@@ -280,21 +273,20 @@ function drawHeader(ctx, page, options) {
 const COLUMN_BOUNDS = (() => {
   const left = REPORT_PAGE.margin;
   const right = REPORT_PAGE.width - REPORT_PAGE.margin;
-  const score = 166;
-  const name = 338;
-  const studentId = 132;
-  const serial = right - left - score - name - studentId;
-  const scoreRight = left + score;
-  const nameRight = scoreRight + name;
-  const idRight = nameRight + studentId;
-  return { left, right, scoreRight, nameRight, idRight, serial };
+  const notesRight = left + 144;
+  const scoreRight = notesRight + 72;
+  const nameRight = scoreRight + 304;
+  const idRight = nameRight + 126;
+  return { left, right, notesRight, scoreRight, nameRight, idRight };
 })();
 
 function drawTable(ctx, page) {
-  const { tableTop, headerHeight, rowHeight, margin, width } = REPORT_PAGE;
+  const { tableTop, headerHeight, baseRowHeight, maxTableBottom, margin, width } = REPORT_PAGE;
   const bounds = COLUMN_BOUNDS;
   const rows = page.students;
   const bodyTop = tableTop + headerHeight;
+  const availableHeight = maxTableBottom - bodyTop;
+  const rowHeight = Math.min(baseRowHeight, availableHeight / Math.max(rows.length, 1));
   const tableBottom = bodyTop + rows.length * rowHeight;
   const tableWidth = width - margin * 2;
 
@@ -310,12 +302,16 @@ function drawTable(ctx, page) {
     size: 10.6,
     color: COLORS.headerText,
     align: "center",
+    maxWidth: bounds.right - bounds.idRight - 6,
+    minSize: 8.6,
   });
   drawText(ctx, "رقم الطالب", (bounds.nameRight + bounds.idRight) / 2, headerY, {
     weight: 600,
-    size: 12.2,
+    size: 11.8,
     color: COLORS.headerText,
     align: "center",
+    maxWidth: bounds.idRight - bounds.nameRight - 6,
+    minSize: 9.2,
   });
   drawText(ctx, "اسم الطالب", (bounds.scoreRight + bounds.nameRight) / 2, headerY, {
     weight: 600,
@@ -323,14 +319,28 @@ function drawTable(ctx, page) {
     color: COLORS.headerText,
     align: "center",
   });
-  drawText(ctx, "درجة الاختبار", (bounds.left + bounds.scoreRight) / 2, headerY, {
+  drawText(ctx, "درجة الاختبار", (bounds.notesRight + bounds.scoreRight) / 2, headerY, {
+    weight: 600,
+    size: 11.3,
+    color: COLORS.headerText,
+    align: "center",
+    maxWidth: bounds.scoreRight - bounds.notesRight - 6,
+    minSize: 8.6,
+  });
+  drawText(ctx, "ملاحظات", (bounds.left + bounds.notesRight) / 2, headerY, {
     weight: 600,
     size: 12.2,
     color: COLORS.headerText,
     align: "center",
+    maxWidth: bounds.notesRight - bounds.left - 8,
+    minSize: 9.6,
   });
 
   // Rows.
+  const nameSize = Math.max(4.4, Math.min(13.1, rowHeight * 0.575));
+  const idSize = Math.max(4.2, Math.min(11.3, rowHeight * 0.496));
+  const serialSize = Math.max(4.2, Math.min(11.2, rowHeight * 0.492));
+  const namePad = Math.max(4, Math.min(11, rowHeight * 0.42));
   for (let index = 0; index < rows.length; index += 1) {
     const record = rows[index];
     const top = bodyTop + index * rowHeight;
@@ -341,31 +351,32 @@ function drawTable(ctx, page) {
       ctx.restore();
     }
 
-    const baseline = top + rowHeight / 2 + 4.3;
-    drawText(ctx, String(page.startSerial + index), (bounds.idRight + bounds.right) / 2, baseline, {
+    const serialBaseline = top + rowHeight / 2 + serialSize * 0.34;
+    const nameBaseline = top + rowHeight / 2 + nameSize * 0.33;
+    drawText(ctx, String(page.startSerial + index), (bounds.idRight + bounds.right) / 2, serialBaseline, {
       weight: 600,
-      size: 11.2,
+      size: serialSize,
       color: COLORS.inkSoft,
       align: "center",
       direction: "ltr",
     });
-    drawText(ctx, record.studentId, (bounds.nameRight + bounds.idRight) / 2, baseline, {
+    drawText(ctx, record.studentId, (bounds.nameRight + bounds.idRight) / 2, serialBaseline, {
       weight: 500,
-      size: 11.3,
+      size: idSize,
       color: "#2f4d42",
       align: "center",
       direction: "ltr",
     });
-    drawText(ctx, record.name, bounds.nameRight - 11, baseline, {
+    drawText(ctx, record.name, bounds.nameRight - namePad, nameBaseline, {
       weight: 500,
-      size: 13.1,
+      size: nameSize,
       color: COLORS.ink,
       align: "right",
       direction: "rtl",
-      maxWidth: bounds.nameRight - bounds.scoreRight - 23,
-      minSize: 10.2,
+      maxWidth: bounds.nameRight - bounds.scoreRight - namePad * 2,
+      minSize: 4.2,
     });
-    // The "درجة الاختبار" cell is intentionally empty for hand marking.
+    // "درجة الاختبار" and "ملاحظات" stay empty for hand marking.
   }
 
   // Grid lines.
@@ -380,7 +391,7 @@ function drawTable(ctx, page) {
     ctx.stroke();
   }
   ctx.beginPath();
-  for (const x of [bounds.scoreRight, bounds.nameRight, bounds.idRight]) {
+  for (const x of [bounds.notesRight, bounds.scoreRight, bounds.nameRight, bounds.idRight]) {
     ctx.moveTo(x, tableTop);
     ctx.lineTo(x, tableBottom);
   }
@@ -398,8 +409,54 @@ function drawTable(ctx, page) {
   ctx.restore();
 }
 
+function drawSignatureLine(ctx, role, baseline) {
+  const { margin, width } = REPORT_PAGE;
+  const left = margin;
+  const right = width - margin;
+  const roleText = `${role} /`;
+  const signText = "التوقيع";
+
+  drawText(ctx, roleText, right, baseline, {
+    weight: 600,
+    size: 10.5,
+    color: COLORS.inkSoft,
+    align: "right",
+  });
+  drawText(ctx, signText, left, baseline, {
+    weight: 600,
+    size: 10.5,
+    color: COLORS.inkSoft,
+    align: "left",
+  });
+
+  ctx.save();
+  setFont(ctx, 600, 10.5);
+  ctx.direction = "rtl";
+  const roleWidth = ctx.measureText(roleText).width;
+  ctx.direction = "ltr";
+  const signWidth = ctx.measureText(signText).width;
+  ctx.restore();
+
+  const startX = right - roleWidth - 9;
+  const endX = left + signWidth + 13;
+  ctx.save();
+  ctx.fillStyle = "#73877d";
+  for (let x = startX; x >= endX; x -= 4.8) {
+    ctx.beginPath();
+    ctx.arc(x, baseline - 3.25, 0.92, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawSignatures(ctx) {
+  ["رصده", "أملاه", "راجعه"].forEach((role, index) => {
+    drawSignatureLine(ctx, role, REPORT_PAGE.signatureBaselines[index]);
+  });
+}
+
 function drawFooter(ctx, page) {
-  const { margin, width, footerRule } = REPORT_PAGE;
+  const { margin, width, footerRule, footerBaseline } = REPORT_PAGE;
   const left = margin;
   const right = width - margin;
   ctx.save();
@@ -411,19 +468,19 @@ function drawFooter(ctx, page) {
   ctx.stroke();
   ctx.restore();
 
-  drawText(ctx, `عدد الطلاب / ${page.group.students.length}`, left, footerRule + 22, {
+  drawText(ctx, `عدد الطلاب / ${page.group.students.length}`, left, footerBaseline, {
     weight: 500,
     size: 11.2,
     color: COLORS.muted,
     align: "left",
   });
-  drawText(ctx, `صفحة ${page.pageNumber} من ${page.totalPages}`, width / 2, footerRule + 22, {
+  drawText(ctx, `صفحة ${page.pageNumber} من ${page.totalPages}`, width / 2, footerBaseline, {
     weight: 500,
     size: 11.2,
     color: COLORS.muted,
     align: "center",
   });
-  drawText(ctx, "كشف الرصد", right, footerRule + 22, {
+  drawText(ctx, "كشف الرصد", right, footerBaseline, {
     weight: 500,
     size: 11.2,
     color: COLORS.muted,
@@ -447,12 +504,13 @@ export function drawObservationPage(canvas, page, options) {
   ctx.fillRect(0, 0, REPORT_PAGE.width, REPORT_PAGE.height);
   drawHeader(ctx, page, options);
   drawTable(ctx, page);
+  drawSignatures(ctx);
   drawFooter(ctx, page);
   return canvas;
 }
 
 /**
- * Build a full PDF from groups of students, one or more A4 pages per class.
+ * Build a full PDF from groups of students: exactly one A4 page per class.
  *
  * @param {object} options
  * @param {Array} options.groups Groups returned by observationGroupsFor()
@@ -463,7 +521,6 @@ export function drawObservationPage(canvas, page, options) {
  * @param {HTMLImageElement} options.logo Loaded ministry logo image
  * @param {typeof import("jspdf").jsPDF} options.jsPDF
  * @param {(done:number,total:number)=>void} [options.onProgress]
- * @param {boolean} [options.embeddedMetadata] Schedule metadata title.
  */
 export async function createObservationPdf(options) {
   if (!options.jsPDF) throw new Error("jsPDF is not available");
@@ -506,4 +563,62 @@ export async function createObservationPdf(options) {
   return pdf.output("blob");
 }
 
-export { ACADEMIC_TIME_ZONE };
+function escapePrintText(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character];
+  });
+}
+
+/**
+ * Build a standalone HTML print document for all classes of a stage. Each
+ * class is one full A4 page image with its own page break. The caller opens
+ * this document in a new window and invokes print() after images are loaded.
+ */
+export async function createObservationPrintDocument(options) {
+  await ensureObservationFonts();
+  const pages = paginateObservationGroups(options.groups);
+  if (!pages.length) throw new Error("No students to print");
+  const scale = options.scale || 2.4;
+  const canvas = document.createElement("canvas");
+  const images = [];
+
+  for (let index = 0; index < pages.length; index += 1) {
+    const page = pages[index];
+    options.onProgress?.(index + 1, pages.length);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    drawObservationPage(canvas, page, { ...options, scale });
+    images.push(canvas.toDataURL("image/jpeg", 0.93));
+  }
+  canvas.width = 1;
+  canvas.height = 1;
+
+  const title = `طباعة كشوف الرصد - ${options.stageName || ""} - ${options.subject || ""}`;
+  const pageImages = images
+    .map(
+      (source, index) =>
+        `<img class="sheet" src="${source}" alt="كشف الرصد — صفحة ${index + 1} من ${images.length}">`,
+    )
+    .join("");
+
+  return [
+    "<!doctype html>",
+    '<html lang="ar" dir="rtl">',
+    "<head>",
+    '<meta charset="utf-8">',
+    `<title>${escapePrintText(title)}</title>`,
+    "<style>",
+    "@page { size: A4 portrait; margin: 0; }",
+    "* { box-sizing: border-box; }",
+    "html, body { margin: 0; padding: 0; background: #e9ece8; }",
+    ".print-sheets { display: block; padding: 16px 0; }",
+    ".sheet { display: block; width: 210mm; height: 297mm; margin: 0 auto 14px; background: #fff; object-fit: contain; box-shadow: 0 10px 28px rgba(11, 43, 34, 0.18); page-break-after: always; break-after: page; }",
+    ".sheet:last-child { page-break-after: auto; break-after: auto; }",
+    "@media print { html, body { background: #fff; } .print-sheets { padding: 0; } .sheet { margin: 0; box-shadow: none; } }",
+    "</style>",
+    "</head>",
+    "<body>",
+    `<main class="print-sheets" aria-label="كشوف الرصد — ${escapePrintText(options.stageName || "")} — ${escapePrintText(options.subject || "")}">${pageImages}</main>`,
+    "</body>",
+    "</html>",
+  ].join("");
+}

@@ -441,7 +441,7 @@ test("observationGroupsFor preserves base order and groups per class", () => {
   assert.deepEqual(observationGroupsFor(records, { stageName: "ثالث متوسط", classNumber: "__all__" }), []);
 });
 
-test("paginateObservationGroups numbers pages and serials across the whole PDF", () => {
+test("paginateObservationGroups fits every class on exactly one page and filters empty groups", () => {
   const students = Array.from({ length: 70 }, (_, index) => ({ studentId: String(index + 1), name: `طالب ${index + 1}` }));
   const groups = [
     { stageName: "أول متوسط", classNumber: "1", classLabel: "أول متوسط - 1", students },
@@ -451,15 +451,16 @@ test("paginateObservationGroups numbers pages and serials across the whole PDF",
       classLabel: "أول متوسط - 2",
       students: students.slice(0, 5),
     },
+    { stageName: "أول متوسط", classNumber: "3", classLabel: "أول متوسط - 3", students: [] },
   ];
-  const pages = paginateObservationGroups(groups, 34);
-  assert.equal(pages.length, 4);
-  assert.deepEqual(pages.map((page) => page.students.length), [34, 34, 2, 5]);
-  assert.deepEqual(pages.map((page) => page.startSerial), [1, 35, 69, 1]);
-  assert.deepEqual(pages.map((page) => page.pageNumber), [1, 2, 3, 4]);
-  assert.deepEqual(pages.map((page) => page.classPageIndex), [0, 1, 2, 0]);
-  assert.deepEqual(pages.map((page) => page.totalPages), [4, 4, 4, 4]);
-  assert.equal(pages[3].group.classLabel, "أول متوسط - 2");
+  const pages = paginateObservationGroups(groups);
+  assert.equal(pages.length, 2);
+  assert.deepEqual(pages.map((page) => page.students.length), [70, 5]);
+  assert.deepEqual(pages.map((page) => page.startSerial), [1, 1]);
+  assert.deepEqual(pages.map((page) => page.pageNumber), [1, 2]);
+  assert.deepEqual(pages.map((page) => page.totalPages), [2, 2]);
+  assert.equal(pages[1].group.classLabel, "أول متوسط - 2");
+  assert.equal(pages[0].students.length, 70);
 });
 
 test("observationFileName produces safe Arabic names for single and combined sheets", () => {

@@ -558,12 +558,19 @@
                   <span>اسم المدرسة يُقرأ من الورقة الأولى، والعام الدراسي يُحدَّث تلقائيًا حسب تاريخ اليوم.</span>
                 </p>
 
-                <button class="btn btn--lime btn--report" id="observationDownloadBtn" type="submit" disabled>
-                  <span class="btn__spinner" aria-hidden="true"></span>
-                  <svg class="icon btn__idle-icon" aria-hidden="true"><use href="#i-download"></use></svg>
-                  <span id="observationDownloadText">تنزيل كشوف الرصد</span>
-                </button>
-                <p class="report-button-note" id="observationButtonNote">اختر المادة أولًا لتفعيل التنزيل.</p>
+                <div class="report-actions">
+                  <button class="btn btn--lime btn--report" id="observationDownloadBtn" type="submit" disabled>
+                    <span class="btn__spinner" aria-hidden="true"></span>
+                    <svg class="icon btn__idle-icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                    <span id="observationDownloadText">تنزيل كشوف الرصد</span>
+                  </button>
+                  <button class="btn btn--soft btn--report btn--report-print" id="observationPrintBtn" type="button" disabled>
+                    <span class="btn__spinner" aria-hidden="true"></span>
+                    <svg class="icon btn__idle-icon" aria-hidden="true"><use href="#i-printer"></use></svg>
+                    <span id="observationPrintText">طباعة جميع كشوف صفوف المرحلة</span>
+                  </button>
+                </div>
+                <p class="report-button-note" id="observationButtonNote">اختر المادة أولًا لتفعيل التنزيل والطباعة.</p>
               </form>
 
               <div class="report-result" id="reportResult" role="status" aria-live="polite" hidden>
@@ -794,7 +801,7 @@
           <details class="faq-item" name="faq">
             <summary>كيف تُجهّز كشوف الرصد؟<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
             <div class="faq-answer">
-              <p>بعد رفع قاعدة الإرشاد، انتقل إلى قسم <strong>كشوف الرصد</strong> واختر المرحلة والصف والمادة، ويمكنك تحديد الفترة الدراسية أو تركها للتعبئة اليدوية. يُقرأ اسم المدرسة من الورقة الأولى، ويُحدَّث العام الدراسي الهجري تلقائيًا حسب تاريخ اليوم. يُنزّل كشف PDF بمقاس A4 مرتب حسب القاعدة، ويحتوي: الرقم المسلسل، رقم الطالب، اسم الطالب، وعمود درجة الاختبار. ويمكن اختيار «كل الصفوف» لتنزيل كشوف المرحلة في ملف PDF واحد.</p>
+              <p>بعد رفع قاعدة الإرشاد، انتقل إلى قسم <strong>كشوف الرصد</strong> واختر المرحلة والصف والمادة، ويمكنك تحديد الفترة الدراسية أو تركها للتعبئة اليدوية. يُقرأ اسم المدرسة من الورقة الأولى، ويُحدَّث العام الدراسي الهجري تلقائيًا حسب تاريخ اليوم. كل شعبة في صفحة A4 واحدة مهما كثر عدد الطلاب، ويحتوي الكشف: الرقم المسلسل، رقم الطالب، اسم الطالب، خانة صغيرة لدرجة الاختبار، وعمود ملاحظات على اليسار، مع أسطر: رصده / أملاه / راجعه والتوقيع. يمكنك تنزيل الصف المختار أو كل الصفوف في PDF واحد، أو الضغط على <strong>«طباعة جميع كشوف صفوف المرحلة»</strong> لفتحها كلها في نافذة طباعة واحدة.</p>
             </div>
           </details>
           <details class="faq-item" name="faq">
