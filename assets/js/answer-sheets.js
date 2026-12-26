@@ -35,7 +35,7 @@ const FONT_BUBBLE = `400 ${12 * PT}px ${BUBBLE_FONT}`;
 const FONT_HEADER_VALUE = `400 16px ${BODY_FONT}`;
 const FONT_STUDENT_ID = `400 ${22 * PT}px ${BODY_FONT}`;
 const FONT_BUBBLE_FALLBACK = `600 10.5px "IBM Plex Sans Arabic", Tahoma, sans-serif`;
-const ANSWER_HEADER_URL = new URL("../img/answer-sheets/header-ar.png", import.meta.url).href;
+const ANSWER_HEADER_URL = new URL("../img/answer-sheets/header-ar.png?v=1.16.0", import.meta.url).href;
 
 const ARABIC_OPTIONS = ["أ", "ب", "ج", "د"];
 const ENGLISH_OPTIONS = ["A", "B", "C", "D"];
