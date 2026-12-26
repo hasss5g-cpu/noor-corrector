@@ -10,6 +10,8 @@ export const OUTPUT_FILENAME = "قاعدة التصحيح الآلي.xlsx";
 export const OUTPUT_SHEET_NAME = "قاعدة التصحيح الآلي";
 export const OUTPUT_HEADERS = ["رقم الطالب", "الاسم", "الصف", "رقم الجلوس"];
 export const DEFAULT_SEAT_START = 1;
+export const DEFAULT_SEAT_MODE = "continuous";
+export const SEAT_NUMBERING_MODES = Object.freeze(["continuous", "perStage"]);
 export const MAX_SEAT_START = 999999;
 export const OUTPUT_ALL_STAGES_FILENAME = "قاعدة التصحيح الآلي - كل المراحل.xlsx";
 export const STAGE_SHEET_DEFINITIONS = Object.freeze([
@@ -32,10 +34,28 @@ export function normalizeSeatStart(value = DEFAULT_SEAT_START) {
   return parsed;
 }
 
-/** Sequential seat numbers in the current record order. */
-export function seatNumberSequence(records, seatStart = DEFAULT_SEAT_START) {
+export function normalizeSeatMode(value = DEFAULT_SEAT_MODE) {
+  if (!SEAT_NUMBERING_MODES.includes(value)) {
+    throw new RangeError("طريقة ترقيم الجلوس غير معروفة.");
+  }
+  return value;
+}
+
+/**
+ * Seat numbers in record order. `continuous` keeps counting across the whole
+ * school; `perStage` restarts from `seatStart` at each stage.
+ */
+export function seatNumberSequence(records, seatStart = DEFAULT_SEAT_START, mode = DEFAULT_SEAT_MODE) {
   const start = normalizeSeatStart(seatStart);
-  return (records || []).map((_, index) => start + index);
+  const seatMode = normalizeSeatMode(mode);
+  if (seatMode === "continuous") return (records || []).map((_, index) => start + index);
+  const nextByStage = new Map();
+  return (records || []).map((record) => {
+    const stageKey = record?.stageName || "";
+    const seatNumber = nextByStage.get(stageKey) ?? start;
+    nextByStage.set(stageKey, seatNumber + 1);
+    return seatNumber;
+  });
 }
 
 const STAGE_RULES = [
@@ -782,7 +802,7 @@ function applyThinBorder(cell, color = "FFDCE7E1") {
  *
  * @param {ReturnType<typeof parseGuidanceRows>["records"]} records
  * @param {typeof import("exceljs")} ExcelJS
- * @param {{ now?: Date, seatStart?: number }} [options]
+ * @param {{ now?: Date, seatStart?: number, seatMode?: string }} [options]
  * @returns {Promise<Uint8Array>}
  */
 export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
@@ -795,6 +815,8 @@ export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
 
   const now = options.now instanceof Date ? options.now : new Date();
   const seatStart = normalizeSeatStart(options.seatStart ?? DEFAULT_SEAT_START);
+  const seatMode = normalizeSeatMode(options.seatMode ?? DEFAULT_SEAT_MODE);
+  const seatNumbers = seatNumberSequence(records, seatStart, seatMode);
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "مساند ريمارك omr — مولّد قاعدة التصحيح الآلي";
   workbook.lastModifiedBy = "مساند ريمارك omr";
@@ -873,7 +895,7 @@ export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
   };
 
   records.forEach((record, index) => {
-    const row = worksheet.addRow([cleanStudentId(record.studentId), record.name, record.classLabel, seatStart + index]);
+    const row = worksheet.addRow([cleanStudentId(record.studentId), record.name, record.classLabel, seatNumbers[index]]);
     row.height = 24;
     const zebraFill = index % 2 === 1 ? "FFF7FAF8" : "FFFFFFFF";
     const cells = [row.getCell(1), row.getCell(2), row.getCell(3), row.getCell(4)];
@@ -1017,7 +1039,7 @@ function addCorrectionStageSheet(workbook, entries, definition) {
  *
  * @param {ReturnType<typeof parseGuidanceRows>["records"]} records
  * @param {typeof import("exceljs")} ExcelJS
- * @param {{ now?: Date, seatStart?: number }} [options]
+ * @param {{ now?: Date, seatStart?: number, seatMode?: string }} [options]
  * @returns {Promise<Uint8Array>}
  */
 export async function buildAllStagesWorkbook(records, ExcelJS, options = {}) {
@@ -1042,7 +1064,11 @@ export async function buildAllStagesWorkbook(records, ExcelJS, options = {}) {
   workbook.company = "مساند ريمارك omr";
   workbook.manager = "";
 
-  const seatNumbers = seatNumberSequence(records, options.seatStart ?? DEFAULT_SEAT_START);
+  const seatNumbers = seatNumberSequence(
+    records,
+    options.seatStart ?? DEFAULT_SEAT_START,
+    options.seatMode ?? DEFAULT_SEAT_MODE,
+  );
   for (const definition of STAGE_SHEET_DEFINITIONS) {
     const entries = records
       .map((record, index) => ({ record, seatNumber: seatNumbers[index] }))

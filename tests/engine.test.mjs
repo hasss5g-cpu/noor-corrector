@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import {
+  DEFAULT_SEAT_MODE,
   DEFAULT_SEAT_START,
   GuidanceInputError,
   MAX_SEAT_START,
@@ -22,6 +23,7 @@ import {
   observationFileName,
   observationGroupsFor,
   parseGuidanceRows,
+  normalizeSeatMode,
   normalizeSeatStart,
   seatNumberSequence,
   stageNameFromCode,
@@ -407,17 +409,55 @@ test("buildCorrectionWorkbook writes one styled RTL sheet with the exact request
   assert.equal(sheet.rowCount, 4);
 });
 
-test("seat numbering defaults to 1, accepts a chosen start, and rejects invalid starts", () => {
+test("seat numbering defaults, modes, and invalid values are validated", () => {
+  assert.equal(DEFAULT_SEAT_MODE, "continuous");
   assert.equal(DEFAULT_SEAT_START, 1);
   assert.equal(MAX_SEAT_START, 999999);
   assert.equal(normalizeSeatStart(), 1);
   assert.equal(normalizeSeatStart("1001"), 1001);
   assert.deepEqual(seatNumberSequence([{}, {}, {}], 17), [17, 18, 19]);
   assert.deepEqual(seatNumberSequence([], 17), []);
+  assert.equal(normalizeSeatMode(), "continuous");
+  assert.equal(normalizeSeatMode("perStage"), "perStage");
+  assert.throws(() => normalizeSeatMode("unknown"), /طريقة ترقيم الجلوس/);
+  const stages = [
+    { stageName: "أول متوسط" },
+    { stageName: "ثاني متوسط" },
+    { stageName: "أول متوسط" },
+    { stageName: "ثالث متوسط" },
+    { stageName: "ثاني متوسط" },
+  ];
+  assert.deepEqual(seatNumberSequence(stages, 17, "perStage"), [17, 17, 18, 17, 18]);
+  assert.deepEqual(seatNumberSequence(stages, 17, "continuous"), [17, 18, 19, 20, 21]);
   assert.throws(() => normalizeSeatStart("0"), /عددًا صحيحًا/);
   assert.throws(() => normalizeSeatStart("1.5"), /عددًا صحيحًا/);
   assert.throws(() => normalizeSeatStart("abc"), /عددًا صحيحًا/);
   assert.throws(() => normalizeSeatStart("1000000"), /عددًا صحيحًا/);
+});
+
+test("per-stage seat numbering restarts at the chosen start in both workbook builders", async () => {
+  const records = [
+    { studentId: "1000000001", name: "نورة محمد علي الشهري", classLabel: "أول متوسط - 1", stageName: "أول متوسط" },
+    { studentId: "1000000002", name: "ليان أحمد سعد القحطاني", classLabel: "ثاني متوسط - 2", stageName: "ثاني متوسط" },
+    { studentId: "1000000003", name: "شروق عبدالله عثمان", classLabel: "أول متوسط - 2", stageName: "أول متوسط" },
+    { studentId: "1000000004", name: "سارة محمد أحمد الزهراني", classLabel: "ثاني متوسط - 1", stageName: "ثاني متوسط" },
+    { studentId: "1000000005", name: "عبد الرحمن خالد فهد الزهراني", classLabel: "ثالث متوسط - 1", stageName: "ثالث متوسط" },
+  ];
+  const options = { now: new Date("2026-01-01T00:00:00Z"), seatStart: 10, seatMode: "perStage" };
+
+  const single = new ExcelJS.Workbook();
+  await single.xlsx.load(Buffer.from(await buildCorrectionWorkbook(records, ExcelJS, options)));
+  assert.deepEqual(
+    [2, 3, 4, 5, 6].map((row) => single.worksheets[0].getRow(row).getCell(4).value),
+    [10, 10, 11, 11, 10],
+  );
+
+  const staged = new ExcelJS.Workbook();
+  await staged.xlsx.load(Buffer.from(await buildAllStagesWorkbook(records, ExcelJS, options)));
+  const [first, second, third] = staged.worksheets;
+  assert.deepEqual([first.getRow(2).getCell(4).value, first.getRow(3).getCell(4).value], [10, 11]);
+  assert.deepEqual([second.getRow(2).getCell(4).value, second.getRow(3).getCell(4).value], [10, 11]);
+  assert.equal(third.getRow(2).getCell(4).value, 10);
 });
 
 test("output filename is the Arabic base name requested by the user", () => {

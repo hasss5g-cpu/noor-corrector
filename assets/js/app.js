@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SEAT_MODE,
   DEFAULT_SEAT_START,
   MAX_SEAT_START,
   OUTPUT_ALL_STAGES_FILENAME,
@@ -13,6 +14,7 @@ import {
   nameMatchKey,
   observationFileName,
   observationGroupsFor,
+  normalizeSeatMode,
   normalizeSeatStart,
   seatNumberSequence,
 } from "./engine.js";
@@ -33,8 +35,10 @@ import {
 import {
   clearSavedWorkspace,
   loadSavedWorkspaceFile,
+  readSavedSeatMode,
   readSavedSeatStart,
   saveWorkspaceFile,
+  writeSavedSeatMode,
   writeSavedSeatStart,
 } from "./browser-storage.js";
 
@@ -92,6 +96,8 @@ const els = {
   previewSearch: $("#previewSearch"),
   seatStartInput: $("#seatStartInput"),
   seatStartError: $("#seatStartError"),
+  seatModePerStage: $("#seatModePerStage"),
+  seatModeContinuous: $("#seatModeContinuous"),
   previewCount: $("#previewCount"),
   noResults: $("#noResults"),
   generateSummary: $("#generateSummary"),
@@ -166,6 +172,7 @@ const state = {
   generated: null,
   previewRows: [],
   seatStart: 1,
+  seatMode: "continuous",
   objectUrls: new Set(),
   dragDepth: 0,
   reportLogo: null,
@@ -349,6 +356,7 @@ function enterUploadAttempt() {
   els.generateAllStagesText.textContent = "توليد قاعدة لكل المرحلة";
   els.previewSearch.value = "";
   setSeatStartValue(DEFAULT_SEAT_START);
+  setSeatModeValue(DEFAULT_SEAT_MODE);
   els.previewBody.replaceChildren();
   hideErrorBox();
   hideBlockingBox();
@@ -520,7 +528,8 @@ function renderDistribution(analysis) {
 function renderPreviewRows(records) {
   const fragment = document.createDocumentFragment();
   state.previewRows = [];
-  const seatNumbers = state.seatStart === null ? [] : seatNumberSequence(records, state.seatStart);
+  const seatNumbers =
+    state.seatStart === null ? [] : seatNumberSequence(records, state.seatStart, state.seatMode);
 
   for (let index = 0; index < records.length; index += 1) {
     const record = records[index];
@@ -562,7 +571,10 @@ function renderPreviewRows(records) {
 
 function refreshPreviewSeatNumbers() {
   if (!state.analysis) return;
-  const numbers = state.seatStart === null ? null : seatNumberSequence(state.analysis.records, state.seatStart);
+  const numbers =
+    state.seatStart === null
+      ? null
+      : seatNumberSequence(state.analysis.records, state.seatStart, state.seatMode);
   state.previewRows.forEach((row, index) => {
     const seatNumber = numbers ? numbers[index] : null;
     row.seatCell.textContent = seatNumber === null ? "—" : String(seatNumber);
@@ -596,6 +608,19 @@ function setSeatStartValue(value) {
   els.seatStartInput.removeAttribute("aria-invalid");
   els.seatStartError.hidden = true;
   els.seatStartError.textContent = "";
+}
+
+function readSeatMode() {
+  const value = els.seatModePerStage.checked ? "perStage" : "continuous";
+  state.seatMode = normalizeSeatMode(value);
+  return state.seatMode;
+}
+
+function setSeatModeValue(value) {
+  const mode = normalizeSeatMode(value);
+  state.seatMode = mode;
+  els.seatModePerStage.checked = mode === "perStage";
+  els.seatModeContinuous.checked = mode === "continuous";
 }
 
 function filterPreview() {
@@ -794,6 +819,13 @@ async function handleFile(file, options = {}) {
         // Keep the default start if a stored preference is ever invalid.
       }
     }
+    if (options.restoredSeatMode !== undefined) {
+      try {
+        setSeatModeValue(normalizeSeatMode(options.restoredSeatMode));
+      } catch {
+        // Keep the default mode if a stored preference is ever invalid.
+      }
+    }
     state.analysis = analysis;
     renderReview();
 
@@ -809,6 +841,7 @@ async function handleFile(file, options = {}) {
         if (state.seatStart === seatStartAtSave && seatStartAtSave !== null) {
           writeSavedSeatStart(seatStartAtSave);
         }
+        writeSavedSeatMode(state.seatMode);
       } catch (storageError) {
         console.warn("Could not save the workbook in this browser:", storageError);
         showToast("تعذّر الحفظ التلقائي في هذا المتصفح. قد تكون مساحة التخزين ممتلئة.", 4600);
@@ -875,7 +908,12 @@ async function restoreSavedWorkspaceFile() {
     }
 
     const savedSeatStart = readSavedSeatStart() ?? DEFAULT_SEAT_START;
-    await handleFile(file, { fromRestore: true, restoredSeatStart: savedSeatStart });
+    const savedSeatMode = readSavedSeatMode() ?? DEFAULT_SEAT_MODE;
+    await handleFile(file, {
+      fromRestore: true,
+      restoredSeatStart: savedSeatStart,
+      restoredSeatMode: savedSeatMode,
+    });
     if (state.analysis) {
       showToast("تم استرجاع آخر ملف محفوظ في هذا المتصفح.", 3800);
       announce("تم استرجاع آخر ملف محفوظ في هذا المتصفح.");
@@ -924,8 +962,14 @@ function writePreviewPlaceholder(previewWindow) {
   }
 }
 
-function buildPreviewDocument(analysis, generatedAt, excelUrl, seatStart = DEFAULT_SEAT_START) {
-  const seatNumbers = seatNumberSequence(analysis.records, seatStart);
+function buildPreviewDocument(
+  analysis,
+  generatedAt,
+  excelUrl,
+  seatStart = DEFAULT_SEAT_START,
+  seatMode = DEFAULT_SEAT_MODE,
+) {
+  const seatNumbers = seatNumberSequence(analysis.records, seatStart, seatMode);
   const previewStyles = new URL("./assets/css/preview.css", window.location.href).href;
   const logoSvg = [
     '<svg viewBox="0 0 48 48" role="img" aria-hidden="true">',
@@ -1049,7 +1093,9 @@ function renderResult(analysis, generated) {
   const total = analysis.records.length;
   els.resultMeta.textContent = `${OUTPUT_FILENAME} · ${formatBytes(generated.blob.size)} · ${formatNumber(
     total,
-  )} سجلًا · رقم الجلوس من ${formatNumber(generated.seatStart ?? DEFAULT_SEAT_START)} · ${formatGeneratedTime(generated.generatedAt)}${
+  )} سجلًا · رقم الجلوس من ${formatNumber(generated.seatStart ?? DEFAULT_SEAT_START)} · ${
+    generated.seatMode === "perStage" ? "كل مرحلة تبدأ برقم جديد" : "متسلسل لكل المدرسة"
+  } · ${formatGeneratedTime(generated.generatedAt)}${
     generated.previewBlocked ? " · استخدم زر «فتح المعاينة»" : ""
   }`;
   els.resultBox.hidden = false;
@@ -1065,6 +1111,7 @@ async function generateAllStagesFile() {
     els.seatStartInput.focus();
     return;
   }
+  const seatMode = readSeatMode();
 
   state.generating = true;
   const analysis = state.analysis;
@@ -1082,7 +1129,7 @@ async function generateAllStagesFile() {
 
   let succeeded = false;
   try {
-    const bytes = await buildAllStagesWorkbook(analysis.records, window.ExcelJS, { seatStart });
+    const bytes = await buildAllStagesWorkbook(analysis.records, window.ExcelJS, { seatStart, seatMode });
     const blob = new Blob([bytes], { type: XLSX_MIME });
     const url = URL.createObjectURL(blob);
     state.objectUrls.add(url);
@@ -1123,6 +1170,7 @@ async function generateCorrectionFile() {
     els.seatStartInput.focus();
     return;
   }
+  const seatMode = readSeatMode();
 
   state.generating = true;
   const analysis = state.analysis;
@@ -1150,13 +1198,13 @@ async function generateCorrectionFile() {
 
   let succeeded = false;
   try {
-    const bytes = await buildCorrectionWorkbook(analysis.records, window.ExcelJS, { seatStart });
+    const bytes = await buildCorrectionWorkbook(analysis.records, window.ExcelJS, { seatStart, seatMode });
     const blob = new Blob([bytes], { type: XLSX_MIME });
     const generatedAt = new Date();
 
     const excelUrl = URL.createObjectURL(blob);
     state.objectUrls.add(excelUrl);
-    const previewHtml = buildPreviewDocument(analysis, generatedAt, excelUrl, seatStart);
+    const previewHtml = buildPreviewDocument(analysis, generatedAt, excelUrl, seatStart, seatMode);
     const previewUrl = URL.createObjectURL(new Blob([previewHtml], { type: "text/html;charset=utf-8" }));
     state.objectUrls.add(previewUrl);
 
@@ -1166,6 +1214,7 @@ async function generateCorrectionFile() {
       previewUrl,
       generatedAt,
       seatStart,
+      seatMode,
       fileName: OUTPUT_FILENAME,
       previewBlocked: !previewWindow || previewWindow.closed,
     };
@@ -1871,8 +1920,8 @@ async function handleAnswerSheetSubmit(event) {
     showAnswerSheetError("لا يوجد طلاب في المرحلة المختارة.");
     return;
   }
-  const seatNumbers = seatNumberSequence(state.analysis.records, state.seatStart);
-  const answerStudents = students.map((student, index) => ({
+  const seatNumbers = seatNumberSequence(state.analysis.records, state.seatStart, state.seatMode);
+  const answerStudents = students.map((student) => ({
     ...student,
     seatNumber: seatNumbers[state.analysis.records.indexOf(student)],
   }));
@@ -1983,6 +2032,17 @@ function boot() {
     refreshPreviewSeatNumbers();
     if (seatStart !== null) writeSavedSeatStart(seatStart);
   });
+  const onSeatModeChange = () => {
+    if (state.generating || state.reading) {
+      setSeatModeValue(state.seatMode);
+      return;
+    }
+    readSeatMode();
+    refreshPreviewSeatNumbers();
+    writeSavedSeatMode(state.seatMode);
+  };
+  els.seatModePerStage.addEventListener("change", onSeatModeChange);
+  els.seatModeContinuous.addEventListener("change", onSeatModeChange);
   els.generateBtn.addEventListener("click", generateCorrectionFile);
   els.generateAllStagesBtn.addEventListener("click", generateAllStagesFile);
   els.downloadAgainBtn.addEventListener("click", downloadAgain);

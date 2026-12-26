@@ -2482,6 +2482,43 @@ button:focus-visible {
   min-width: 264px;
 }
 
+.seat-mode {
+  min-width: 0;
+  margin: 0 0 9px;
+  padding: 6px 10px 8px;
+  border: 1px solid rgba(221, 242, 154, 0.24);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(241, 248, 231, 0.92);
+}
+
+.seat-mode legend {
+  padding: 0 4px;
+  color: rgba(241, 248, 231, 0.72);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.seat-mode__option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+.seat-mode__option input {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--lime);
+}
+
 .seat-start {
   display: flex;
   align-items: center;

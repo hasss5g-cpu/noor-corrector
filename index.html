@@ -325,6 +325,17 @@
                   </ul>
                 </div>
                 <div class="generate-card__action">
+                  <fieldset class="seat-mode">
+                    <legend>طريقة ترقيم أرقام الجلوس</legend>
+                    <label class="seat-mode__option" title="يبدأ ترقيم كل مرحلة من الرقم المكتوب في «بداية رقم الجلوس من».">
+                      <input id="seatModePerStage" type="radio" name="seatMode" value="perStage">
+                      <span>كل مرحلة تبدأ برقم جديد</span>
+                    </label>
+                    <label class="seat-mode__option" title="يستمر الترقيم من المرحلة الأولى إلى آخر مرحلة في المدرسة.">
+                      <input id="seatModeContinuous" type="radio" name="seatMode" value="continuous" checked>
+                      <span>رقم متسلسل لكل المدرسة</span>
+                    </label>
+                  </fieldset>
                   <label class="seat-start" for="seatStartInput">
                     <span>بداية رقم الجلوس من</span>
                     <input id="seatStartInput" type="number" inputmode="numeric" min="1" max="999999" step="1" value="1" autocomplete="off" aria-describedby="seatStartError">

@@ -10,6 +10,7 @@ const DB_VERSION = 1;
 const STORE_NAME = "workspace";
 const CURRENT_KEY = "current";
 const SEAT_START_KEY = "noor-corrector.seat-start";
+const SEAT_MODE_KEY = "noor-corrector.seat-mode";
 
 let databasePromise = null;
 
@@ -91,16 +92,34 @@ export function writeSavedSeatStart(value) {
   }
 }
 
-export function removeSavedSeatStart() {
+export function readSavedSeatMode() {
+  try {
+    const value = window.localStorage.getItem(SEAT_MODE_KEY);
+    return value === "continuous" || value === "perStage" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeSavedSeatMode(value) {
+  try {
+    window.localStorage.setItem(SEAT_MODE_KEY, value);
+  } catch {
+    // A browser may block localStorage (private mode); the in-memory value still works.
+  }
+}
+
+export function removeSavedSeatPreferences() {
   try {
     window.localStorage.removeItem(SEAT_START_KEY);
+    window.localStorage.removeItem(SEAT_MODE_KEY);
   } catch {
     // Ignore storage access restrictions.
   }
 }
 
 export async function clearSavedWorkspace() {
-  removeSavedSeatStart();
+  removeSavedSeatPreferences();
   const database = await openDatabase();
   if (!database) return;
   await new Promise((resolve, reject) => {
