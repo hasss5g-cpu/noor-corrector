@@ -62,5 +62,5 @@ const server = createServer((request, response) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`عُبور يعمل محليًا على http://${HOST}:${PORT}/`);
+  console.log(`مساند ريمارك omr يعمل محليًا على http://${HOST}:${PORT}/`);
 });

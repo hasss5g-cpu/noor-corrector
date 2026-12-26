@@ -547,8 +547,8 @@ export async function createObservationPdf(options) {
   pdf.setProperties({
     title: `كشف الرصد - ${first.group.classLabel} - ${options.subject}`,
     subject: `كشف الرصد للعام الدراسي ${options.academicYear}هـ`,
-    author: "عُبور",
-    creator: "عُبور — مولّد كشوف الرصد",
+    author: "مساند ريمارك omr",
+    creator: "مساند ريمارك omr — مولّد كشوف الرصد",
     keywords: "كشف الرصد, نور, ريمارك",
   });
 

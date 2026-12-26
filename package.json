@@ -1,9 +1,9 @@
 {
   "name": "noor-corrector",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "type": "module",
-  "description": "عُبور — تحويل قاعدة الإرشاد من نور إلى قاعدة التصحيح الآلي وكشوف رصد رسمية جاهزة للطباعة، داخل المتصفح.",
+  "description": "مساند ريمارك omr — تحويل قاعدة الإرشاد من نور إلى قاعدة التصحيح الآلي وكشوف رصد وأوراق إجابات الطلاب الجاهزة للطباعة، داخل المتصفح.",
   "scripts": {
     "test": "node --test tests/engine.test.mjs",
     "serve": "node scripts/serve.mjs"

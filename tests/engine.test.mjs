@@ -29,6 +29,12 @@ import {
   paginateObservationGroups,
   signatureDotCenters,
 } from "../assets/js/observation-sheets.js";
+import {
+  ANSWER_SHEET_DEFAULTS,
+  ANSWER_SHEET_LIMITS,
+  answerSheetFileName,
+  normalizeAnswerSheetCounts,
+} from "../assets/js/answer-sheets.js";
 
 const require = createRequire(import.meta.url);
 const XLSX = require("../vendor/xlsx.full.min.js");
@@ -578,4 +584,40 @@ test("signature lines use exactly 25 dots after each role and before التوق�
   for (let index = 1; index < centers.length; index += 1) {
     assert.ok(Math.abs(centers[index - 1] - centers[index] - 4.8) < 1e-9);
   }
+});
+
+test("answer-sheet defaults, count validation, and file names match both templates", () => {
+  assert.deepEqual(ANSWER_SHEET_DEFAULTS, {
+    ar: { essay: 1, trueFalse: 20, matching: 10 },
+    en: { essay: 1, trueFalse: 10, matching: 10 },
+  });
+  assert.deepEqual(ANSWER_SHEET_LIMITS, {
+    essay: { min: 1, max: 10 },
+    trueFalse: { min: 1, max: 20 },
+    matching: { min: 1, max: 20 },
+  });
+  assert.deepEqual(
+    normalizeAnswerSheetCounts({ essay: "3", trueFalse: "15", matching: "8" }, "ar"),
+    { essay: 3, trueFalse: 15, matching: 8 },
+  );
+  assert.throws(
+    () => normalizeAnswerSheetCounts({ essay: "1.5", trueFalse: "20", matching: "10" }, "ar"),
+    /السؤال المقالي/,
+  );
+  assert.throws(
+    () => normalizeAnswerSheetCounts({ essay: "1", trueFalse: "21", matching: "10" }, "ar"),
+    /السؤال صح وخطأ/,
+  );
+  assert.throws(
+    () => normalizeAnswerSheetCounts({ essay: "1", trueFalse: "10", matching: "0" }, "en"),
+    /المزاوجة/,
+  );
+  assert.equal(
+    answerSheetFileName("ar", { essay: 3, trueFalse: 15, matching: 8 }),
+    "ورقة إجابات الطلاب - عربي - مقالي 3 - صح وخطأ 15 - مزاوجة 8.docx",
+  );
+  assert.equal(
+    answerSheetFileName("en", { essay: 1, trueFalse: 10, matching: 10 }),
+    "ورقة إجابات الطلاب - إنجليزي - مقالي 1 - صح وخطأ 10 - مزاوجة 10.docx",
+  );
 });

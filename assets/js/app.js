@@ -20,6 +20,11 @@ import {
   loadImageAsset,
   paginateObservationGroups,
 } from "./observation-sheets.js";
+import {
+  ANSWER_SHEET_DEFAULTS,
+  buildAnswerSheetDocx,
+  normalizeAnswerSheetCounts,
+} from "./answer-sheets.js";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -115,6 +120,19 @@ const els = {
   reportResult: $("#reportResult"),
   reportResultTitle: $("#reportResultTitle"),
   reportResultMeta: $("#reportResultMeta"),
+  answerSheetOpenBtn: $("#answerSheetOpenBtn"),
+  answerSheetDialog: $("#answerSheetDialog"),
+  answerSheetForm: $("#answerSheetForm"),
+  answerSheetCloseBtn: $("#answerSheetCloseBtn"),
+  answerSheetCancelBtn: $("#answerSheetCancelBtn"),
+  answerSheetError: $("#answerSheetError"),
+  answerSheetGenerateBtn: $("#answerSheetGenerateBtn"),
+  answerSheetGenerateText: $("#answerSheetGenerateText"),
+  answerVersionAr: $("#answerVersionAr"),
+  answerVersionEn: $("#answerVersionEn"),
+  answerEssayCount: $("#answerEssayCount"),
+  answerTrueFalseCount: $("#answerTrueFalseCount"),
+  answerMatchingCount: $("#answerMatchingCount"),
 };
 
 const DEFAULT_DROP = {
@@ -136,6 +154,7 @@ const state = {
   reportLogoPromise: null,
   reportBusy: false,
   reportAction: null,
+  answerSheetBusy: false,
 };
 
 let toastTimer = null;
@@ -821,7 +840,7 @@ function buildPreviewDocument(analysis, generatedAt, excelUrl) {
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta name="color-scheme" content="light">',
     '<meta name="robots" content="noindex, nofollow">',
-    `<title>معاينة ${escapeHtml(OUTPUT_FILENAME)} — عُبور</title>`,
+    `<title>معاينة ${escapeHtml(OUTPUT_FILENAME)} — مساند ريمارك omr</title>`,
     `<link rel="stylesheet" href="${escapeHtml(previewStyles)}">`,
     "</head>",
     "<body>",
@@ -829,7 +848,7 @@ function buildPreviewDocument(analysis, generatedAt, excelUrl) {
     '<div class="preview-top__inner">',
     '<div class="preview-brand">',
     `<span class="preview-brand__mark">${logoSvg}</span>`,
-    '<span class="preview-brand__text"><span class="preview-brand__name">عُبور</span><span class="preview-brand__tag">من نور إلى ريمارك · معاينة القاعدة</span></span>',
+    '<span class="preview-brand__text"><span class="preview-brand__name">مساند ريمارك omr</span><span class="preview-brand__tag">من نور إلى ريمارك · معاينة القاعدة</span></span>',
     "</div>",
     '<div class="preview-top__actions">',
     `<span class="preview-local">${lockIcon} معالجة محلية · لا تُرفع بياناتك</span>`,
@@ -873,7 +892,7 @@ function buildPreviewDocument(analysis, generatedAt, excelUrl) {
     "</div>",
     "</section>",
     '<footer class="preview-foot">',
-    `<span class="preview-foot__brand">${checkIcon} تم التوليد بواسطة عُبور داخل متصفحك.</span>`,
+    `<span class="preview-foot__brand">${checkIcon} تم التوليد بواسطة مساند ريمارك omr داخل متصفحك.</span>`,
     "<span>هذه صفحة معاينة فقط. للعمل على القاعدة داخل Excel افتح الملف المنزّل. للطباعة استخدم Ctrl+P.</span>",
     "</footer>",
     "</main>",
@@ -1560,6 +1579,106 @@ async function handleObservationPrint() {
 }
 
 /* --------------------------------------------------------------------------
+   Student answer sheets
+   -------------------------------------------------------------------------- */
+
+function answerSheetVersion() {
+  return els.answerVersionEn.checked ? "en" : "ar";
+}
+
+function answerSheetVersionName(version) {
+  return version === "en" ? "الإنجليزية" : "العربية";
+}
+
+function applyAnswerSheetDefaults(version = answerSheetVersion()) {
+  const defaults = ANSWER_SHEET_DEFAULTS[version];
+  els.answerEssayCount.value = String(defaults.essay);
+  els.answerTrueFalseCount.value = String(defaults.trueFalse);
+  els.answerMatchingCount.value = String(defaults.matching);
+}
+
+function clearAnswerSheetError() {
+  els.answerSheetError.hidden = true;
+  els.answerSheetError.textContent = "";
+}
+
+function showAnswerSheetError(message) {
+  els.answerSheetError.textContent = message;
+  els.answerSheetError.hidden = false;
+}
+
+function openAnswerSheetDialog() {
+  if (state.answerSheetBusy) return;
+  clearAnswerSheetError();
+  if (!els.answerSheetDialog.open) els.answerSheetDialog.showModal();
+  window.requestAnimationFrame(() => els.answerEssayCount.focus({ preventScroll: true }));
+}
+
+function closeAnswerSheetDialog() {
+  if (state.answerSheetBusy) return;
+  if (els.answerSheetDialog.open) els.answerSheetDialog.close();
+}
+
+async function handleAnswerSheetSubmit(event) {
+  event?.preventDefault();
+  if (state.answerSheetBusy) return;
+
+  const version = answerSheetVersion();
+  let counts;
+  try {
+    counts = normalizeAnswerSheetCounts(
+      {
+        essay: els.answerEssayCount.value,
+        trueFalse: els.answerTrueFalseCount.value,
+        matching: els.answerMatchingCount.value,
+      },
+      version,
+    );
+  } catch (error) {
+    showAnswerSheetError(error.message);
+    return;
+  }
+
+  state.answerSheetBusy = true;
+  clearAnswerSheetError();
+  const controls = [
+    els.answerVersionAr,
+    els.answerVersionEn,
+    els.answerEssayCount,
+    els.answerTrueFalseCount,
+    els.answerMatchingCount,
+    els.answerSheetCloseBtn,
+    els.answerSheetCancelBtn,
+    els.answerSheetGenerateBtn,
+  ];
+  for (const control of controls) control.disabled = true;
+  els.answerSheetGenerateBtn.classList.add("is-busy");
+  els.answerSheetGenerateText.textContent = "جارٍ تجهيز ورقة الإجابة…";
+  announce(`جارٍ تجهيز ورقة إجابات الطلاب بالنسخة ${answerSheetVersionName(version)}.`);
+  await nextPaint();
+
+  try {
+    const result = await buildAnswerSheetDocx({ version, counts });
+    const url = URL.createObjectURL(result.blob);
+    state.objectUrls.add(url);
+    triggerDownload(url, result.fileName);
+    showToast(`تم توليد ورقة إجابات الطلاب (${answerSheetVersionName(version)}) وبدأ تنزيلها.`, 4500);
+    announce(`تم توليد ${result.fileName} وتنزيله.`);
+    if (els.answerSheetDialog.open) els.answerSheetDialog.close();
+  } catch (error) {
+    console.error("Could not create the student answer sheet:", error);
+    showAnswerSheetError("تعذّر تجهيز ورقة الإجابة. تحقّق من القيم وحاول مرة أخرى.");
+    showToast("تعذّر تجهيز ورقة الإجابة. حاول مرة أخرى.", 4200);
+    announce("تعذّر تجهيز ورقة إجابات الطلاب.");
+  } finally {
+    state.answerSheetBusy = false;
+    for (const control of controls) control.disabled = false;
+    els.answerSheetGenerateBtn.classList.remove("is-busy");
+    els.answerSheetGenerateText.textContent = "توليد ورقة الإجابة";
+  }
+}
+
+/* --------------------------------------------------------------------------
    Events
    -------------------------------------------------------------------------- */
 
@@ -1611,6 +1730,24 @@ function boot() {
   els.observationPeriod.addEventListener("change", () => onObservationSelectionChange());
   els.observationForm.addEventListener("submit", handleObservationDownload);
   els.observationPrintBtn.addEventListener("click", handleObservationPrint);
+
+  els.answerSheetOpenBtn.addEventListener("click", openAnswerSheetDialog);
+  els.answerSheetForm.addEventListener("submit", handleAnswerSheetSubmit);
+  els.answerSheetCloseBtn.addEventListener("click", closeAnswerSheetDialog);
+  els.answerSheetCancelBtn.addEventListener("click", closeAnswerSheetDialog);
+  const onAnswerVersionChange = () => {
+    if (state.answerSheetBusy) return;
+    clearAnswerSheetError();
+    applyAnswerSheetDefaults(answerSheetVersion());
+  };
+  els.answerVersionAr.addEventListener("change", onAnswerVersionChange);
+  els.answerVersionEn.addEventListener("change", onAnswerVersionChange);
+  els.answerSheetDialog.addEventListener("cancel", (event) => {
+    if (state.answerSheetBusy) event.preventDefault();
+  });
+  els.answerSheetDialog.addEventListener("click", (event) => {
+    if (event.target === els.answerSheetDialog) closeAnswerSheetDialog();
+  });
 
   // Drag anywhere on the page; files are handled locally and never fetched.
   const dragHasFiles = (event) => {

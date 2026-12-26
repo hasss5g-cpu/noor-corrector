@@ -1,5 +1,5 @@
 /* ==========================================================================
-   عُبور — from Noor to Remarque
+   مساند ريمارك omr — from Noor to Remarque
    Self-hosted fonts, no external assets, RTL first.
    ========================================================================== */
 
@@ -4923,6 +4923,262 @@ button:focus-visible {
 
   .preview-frame {
     max-width: 270px;
+  }
+}
+
+/* ---------- Answer-sheet generator ---------- */
+.answer-sheet-launcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 16px;
+  padding: 22px 28px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: #fffdf7;
+}
+
+.answer-sheet-launcher__copy {
+  min-width: 0;
+}
+
+.answer-sheet-launcher .eyebrow {
+  margin-bottom: 4px;
+  color: var(--pine-700);
+}
+
+.answer-sheet-launcher h3 {
+  color: var(--ink-strong);
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.answer-sheet-launcher p:last-child {
+  max-width: 720px;
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.9;
+}
+
+.answer-sheet-launcher > .btn {
+  flex: 0 0 auto;
+  min-height: 46px;
+}
+
+.answer-dialog {
+  width: min(640px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--paper);
+  box-shadow: 0 30px 80px -30px rgba(11, 43, 34, 0.5);
+  color: var(--ink);
+}
+
+.answer-dialog::backdrop {
+  background: rgba(11, 43, 34, 0.5);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.answer-dialog__form {
+  padding: 24px 26px 22px;
+}
+
+.answer-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.answer-dialog__head .eyebrow {
+  margin-bottom: 3px;
+  color: var(--pine-700);
+}
+
+.answer-dialog__head h3 {
+  color: var(--ink-strong);
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.answer-dialog__close {
+  display: grid;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fffdf8;
+  color: var(--pine-700);
+  cursor: pointer;
+}
+
+.answer-dialog__close:hover {
+  border-color: #b9d6c4;
+  background: var(--mint);
+}
+
+.answer-dialog__close .icon {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+.answer-dialog__lead {
+  max-width: 520px;
+  margin-top: 7px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.9;
+}
+
+.answer-version {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.answer-version legend {
+  width: 100%;
+  margin-bottom: 6px;
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.answer-version__option {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 120px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffdf8;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.answer-version__option:has(input:checked) {
+  border-color: #a8cdb9;
+  background: var(--mint);
+  color: var(--ink-strong);
+  box-shadow: 0 8px 20px -18px rgba(11, 43, 34, 0.35);
+}
+
+.answer-version__option input {
+  accent-color: var(--pine-600);
+}
+
+.answer-counts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.answer-counts .field {
+  gap: 7px;
+  font-size: 11px;
+}
+
+.answer-counts .field > span {
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  line-height: 1.6;
+}
+
+.answer-counts input {
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.answer-dialog__note {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.9;
+}
+
+.answer-dialog__error {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #fbeee2;
+  color: #8a4d25;
+  font-size: 11.5px;
+  line-height: 1.8;
+}
+
+.answer-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 17px;
+}
+
+.answer-dialog__actions .btn {
+  flex: 1;
+  min-height: 46px;
+}
+
+.answer-dialog__actions .btn--soft {
+  flex: 0 0 auto;
+  min-width: 100px;
+}
+
+.answer-dialog .btn.is-busy {
+  pointer-events: none;
+  opacity: 0.8;
+}
+
+@media (max-width: 720px) {
+  .answer-sheet-launcher {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 20px;
+  }
+
+  .answer-sheet-launcher > .btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 540px) {
+  .answer-dialog__form {
+    padding: 20px 16px 18px;
+  }
+
+  .answer-counts {
+    grid-template-columns: 1fr;
+  }
+
+  .answer-dialog__head h3 {
+    font-size: 1.2rem;
+  }
+
+  .answer-dialog__actions .btn--soft {
+    flex: 1;
   }
 }
 

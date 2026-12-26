@@ -781,8 +781,8 @@ export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
 
   const now = options.now instanceof Date ? options.now : new Date();
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "عُبور — مولّد قاعدة التصحيح الآلي";
-  workbook.lastModifiedBy = "عُبور";
+  workbook.creator = "مساند ريمارك omr — مولّد قاعدة التصحيح الآلي";
+  workbook.lastModifiedBy = "مساند ريمارك omr";
   workbook.created = now;
   workbook.modified = now;
   workbook.title = "قاعدة التصحيح الآلي";
@@ -790,7 +790,7 @@ export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
   workbook.description = "ناتج تحويل قاعدة الإرشاد من نظام نور";
   workbook.keywords = "قاعدة التصحيح الآلي, ريمارك, نور";
   workbook.category = "قاعدة طلاب";
-  workbook.company = "عُبور";
+  workbook.company = "مساند ريمارك omr";
   workbook.manager = "";
 
   const worksheet = workbook.addWorksheet(OUTPUT_SHEET_NAME, {
@@ -1013,8 +1013,8 @@ export async function buildAllStagesWorkbook(records, ExcelJS, options = {}) {
 
   const now = options.now instanceof Date ? options.now : new Date();
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "عُبور — مولّد قاعدة التصحيح الآلي";
-  workbook.lastModifiedBy = "عُبور";
+  workbook.creator = "مساند ريمارك omr — مولّد قاعدة التصحيح الآلي";
+  workbook.lastModifiedBy = "مساند ريمارك omr";
   workbook.created = now;
   workbook.modified = now;
   workbook.title = "قاعدة التصحيح الآلي - كل المراحل";
@@ -1022,7 +1022,7 @@ export async function buildAllStagesWorkbook(records, ExcelJS, options = {}) {
   workbook.description = "ثلاثة شيتات: الصف الأول، الصف الثاني، الصف الثالث";
   workbook.keywords = "قاعدة التصحيح الآلي, كل المراحل, ريمارك, نور";
   workbook.category = "قاعدة طلاب";
-  workbook.company = "عُبور";
+  workbook.company = "مساند ريمارك omr";
   workbook.manager = "";
 
   for (const definition of STAGE_SHEET_DEFINITIONS) {

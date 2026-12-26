@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>عُبور | من قاعدة نور إلى قاعدة التصحيح الآلي</title>
+  <title>مساند ريمارك omr | من قاعدة نور إلى قاعدة التصحيح الآلي</title>
   <meta name="description" content="حوّل قاعدة الإرشاد من نور إلى قاعدة تصحيح آلي جاهزة لريمارك، وأنشئ كشوف رصد رسمية قابلة للطباعة باسم مدرستك. تنظيف الأسماء ودمج المرحلة والفصل، بمعالجة محلية داخل متصفحك.">
-  <meta name="author" content="عُبور">
+  <meta name="author" content="مساند ريمارك omr">
   <meta name="theme-color" content="#0c2e25">
   <meta name="color-scheme" content="light">
   <meta name="robots" content="index, follow">
@@ -14,16 +14,16 @@
 
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ar_SA">
-  <meta property="og:site_name" content="عُبور">
-  <meta property="og:title" content="عُبور | من قاعدة نور إلى قاعدة التصحيح الآلي">
+  <meta property="og:site_name" content="مساند ريمارك omr">
+  <meta property="og:title" content="مساند ريمارك omr | من قاعدة نور إلى قاعدة التصحيح الآلي">
   <meta property="og:description" content="قاعدة Excel رباعية الأسماء وكشوف رصد رسمية جاهزة للطباعة. المعالجة داخل متصفحك، وبيانات الطلاب لا تغادره.">
   <meta property="og:url" content="https://hasss5g-cpu.github.io/noor-corrector/">
   <meta property="og:image" content="https://hasss5g-cpu.github.io/noor-corrector/assets/img/og-cover.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="عُبور — من قاعدة نور إلى قاعدة جاهزة للتصحيح">
+  <meta property="og:image:alt" content="مساند ريمارك omr — من قاعدة نور إلى قاعدة جاهزة للتصحيح">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="عُبور | من قاعدة نور إلى قاعدة التصحيح الآلي">
+  <meta name="twitter:title" content="مساند ريمارك omr | من قاعدة نور إلى قاعدة التصحيح الآلي">
   <meta name="twitter:description" content="حوّل قاعدة الإرشاد من نور إلى قاعدة Excel وكشوف رصد رسمية جاهزة للطباعة، داخل متصفحك.">
   <meta name="twitter:image" content="https://hasss5g-cpu.github.io/noor-corrector/assets/img/og-cover.png">
 
@@ -71,7 +71,7 @@
 
   <header class="site-header site-header--simple">
     <div class="container site-header__inner">
-      <a class="brand" href="./" aria-label="عُبور — الصفحة الرئيسية">
+      <a class="brand" href="./" aria-label="مساند ريمارك omr — الصفحة الرئيسية">
         <span class="brand__mark" aria-hidden="true">
           <svg viewBox="0 0 48 48" role="img">
             <rect width="48" height="48" rx="14" fill="#DDF29A"/>
@@ -83,7 +83,7 @@
           </svg>
         </span>
         <span class="brand__text">
-          <span class="brand__name">عُبور</span>
+          <span class="brand__name">مساند ريمارك omr</span>
           <span class="brand__tagline">من نور إلى ريمارك</span>
         </span>
       </a>
@@ -484,6 +484,18 @@
             </div>
           </div>
         </div>
+
+        <div class="answer-sheet-launcher">
+          <div class="answer-sheet-launcher__copy">
+            <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> أوراق إجابات الطلاب</p>
+            <h3>نموذج OMR جاهز للطباعة</h3>
+            <p>اختر النسخة وعدد الفقرات، وسيُنزّل نموذج Word مطابقًا للقالب المرفق بنفس الخطوط وأحجام الفقاعات.</p>
+          </div>
+          <button class="btn btn--soft" id="answerSheetOpenBtn" type="button" aria-haspopup="dialog" aria-controls="answerSheetDialog">
+            <svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg>
+            توليد أوراق إجابات الطلاب
+          </button>
+        </div>
       </div>
     </section>
 
@@ -491,10 +503,64 @@
 
   <footer class="site-footer site-footer--simple">
     <div class="container site-footer__simple">
-      <span>© <span id="year">2026</span> عُبور — أداة مستقلة غير تابعة لوزارة التعليم أو نظام نور أو ريمارك.</span>
+      <span>© <span id="year">2026</span> مساند ريمارك omr — أداة مستقلة غير تابعة لوزارة التعليم أو نظام نور أو ريمارك.</span>
       <span><a href="https://github.com/hasss5g-cpu/noor-corrector" target="_blank" rel="noopener noreferrer">المصدر على GitHub</a> · يعمل محليًا بالكامل</span>
     </div>
   </footer>
+
+  <dialog class="answer-dialog" id="answerSheetDialog" aria-labelledby="answerSheetTitle">
+    <form class="answer-dialog__form" id="answerSheetForm" novalidate>
+      <div class="answer-dialog__head">
+        <div>
+          <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> أوراق إجابات الطلاب</p>
+          <h3 id="answerSheetTitle">توليد أوراق إجابات الطلاب</h3>
+        </div>
+        <button class="answer-dialog__close" id="answerSheetCloseBtn" type="button" aria-label="إغلاق">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <p class="answer-dialog__lead">اختر نسخة النموذج وعدد الفقرات المطلوبة لكل سؤال. يُنزّل نموذج Word فارغ جاهز للطباعة.</p>
+
+      <fieldset class="answer-version">
+        <legend>نسخة ورقة الإجابة</legend>
+        <label class="answer-version__option">
+          <input id="answerVersionAr" type="radio" name="answerVersion" value="ar" checked>
+          <span>عربي</span>
+        </label>
+        <label class="answer-version__option">
+          <input id="answerVersionEn" type="radio" name="answerVersion" value="en">
+          <span>إنجليزي</span>
+        </label>
+      </fieldset>
+
+      <div class="observation-fields answer-counts">
+        <label class="field" for="answerEssayCount">
+          <span>عدد فقرات السؤال المقالي <small>1–10</small></span>
+          <input id="answerEssayCount" name="essay" type="number" inputmode="numeric" min="1" max="10" step="1" value="1" required>
+        </label>
+        <label class="field" for="answerTrueFalseCount">
+          <span>عدد فقرات السؤال صح وخطأ <small>1–20</small></span>
+          <input id="answerTrueFalseCount" name="trueFalse" type="number" inputmode="numeric" min="1" max="20" step="1" value="20" required>
+        </label>
+        <label class="field" for="answerMatchingCount">
+          <span>عدد فقرات سؤال المزاوجة <small>1–20</small></span>
+          <input id="answerMatchingCount" name="matching" type="number" inputmode="numeric" min="1" max="20" step="1" value="10" required>
+        </label>
+      </div>
+
+      <p class="answer-dialog__note">القيم الافتراضية مأخوذة من القالب، وتعديل الأعداد لا يغيّر حجم الخطوط أو الفقاعات.</p>
+      <p class="answer-dialog__error" id="answerSheetError" role="alert" hidden></p>
+
+      <div class="answer-dialog__actions">
+        <button class="btn btn--lime" id="answerSheetGenerateBtn" type="submit">
+          <span class="btn__spinner" aria-hidden="true"></span>
+          <svg class="icon btn__idle-icon" aria-hidden="true"><use href="#i-download"></use></svg>
+          <span id="answerSheetGenerateText">توليد ورقة الإجابة</span>
+        </button>
+        <button class="btn btn--soft" id="answerSheetCancelBtn" type="button">إلغاء</button>
+      </div>
+    </form>
+  </dialog>
 
   <div class="toast" id="toast" aria-hidden="true" hidden></div>
   <div class="sr-only" id="liveRegion" aria-live="polite" aria-atomic="true"></div>
@@ -503,6 +569,7 @@
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/exceljs.min.js"></script>
   <script src="./vendor/jspdf.umd.min.js"></script>
+  <script src="./vendor/jszip.min.js"></script>
   <script type="module" src="./assets/js/app.js"></script>
 </body>
 </html>
