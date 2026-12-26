@@ -93,13 +93,16 @@ test("stageNameFromCode accepts both 0720/0730 style codes", () => {
   }
 });
 
-test("class and student-id cleanup is conservative", () => {
+test("class cleanup is conservative and student IDs keep digits only", () => {
   assert.equal(cleanClassNumber(" ١ "), "1");
   assert.equal(cleanClassNumber("08.0"), "08");
   assert.equal(cleanClassNumber(""), "");
   assert.equal(cleanStudentId(" ٠٠٨٥٨٣٦٢ "), "00858362");
-  assert.equal(cleanStudentId("11/127592"), "11/127592");
-  assert.equal(cleanStudentId("127581marh"), "127581marh");
+  assert.equal(cleanStudentId("11/127592"), "11127592");
+  assert.equal(cleanStudentId("127581marh"), "127581");
+  assert.equal(cleanStudentId("100 000-0001"), "1000000001");
+  assert.equal(cleanStudentId("١٢٣/٤٥"), "12345");
+  assert.equal(cleanStudentId("abc / --"), "");
 });
 
 /* --------------------------------------------------------------------------
@@ -204,7 +207,7 @@ test("findHeaderRow locates the standard fourth row and tolerates a shifted head
   assert.equal(foundShifted.matched, 4);
 });
 
-test("parseGuidanceRows maps each student and keeps exact ID text", () => {
+test("parseGuidanceRows maps each student and keeps leading-zero ID digits", () => {
   const rows = aoa(HEADERS, [
     { classNo: "1", stage: "0730", name: "  امجاد بنت حسن بن زايد الفهمي ", studentId: "1171443383" },
     { classNo: "٢", stage: "0820", name: "نورة بنت محمد بن عبد الله - الشهري", studentId: "0012345678" },
@@ -245,18 +248,29 @@ test("blank rows are skipped without becoming warnings", () => {
   assert.equal(result.meta.dataRowsSeen, 2);
 });
 
-test("atypical IDs and short names are warnings and never silently changed", () => {
+test("atypical IDs after digits-only cleanup and short names are warnings", () => {
   const rows = aoa(HEADERS, [
     { classNo: "1", stage: "0730", name: "شروق عبدالله عثمان", studentId: "11/127592" },
     { classNo: "2", stage: "0730", name: "نورة محمد علي الشهري", studentId: "1000000002" },
   ]);
   const result = parseGuidanceRows(rows, { headerRowIndex: 3, columns: { studentId: 4, name: 3, stage: 2, classNo: 1 }, sheetCount: 3 });
   assert.equal(result.canGenerate, true);
-  assert.equal(result.records[0].studentId, "11/127592");
+  assert.equal(result.records[0].studentId, "11127592");
+  assert.equal(result.records[0].originalStudentId, "11/127592");
   assert.equal(result.records[0].name, "شروق عبدالله عثمان");
   assert.equal(result.warnings.length, 2);
   assert.deepEqual(result.warnings.map((warning) => warning.code).sort(), ["atypical_student_id", "short_name"]);
   assert.equal(result.stats.warningCount, 2);
+});
+
+test("IDs with no digits are blocking after digits-only cleanup", () => {
+  const rows = aoa(HEADERS, [
+    { classNo: "1", stage: "0730", name: "نورة محمد علي الشهري", studentId: "ABC / --" },
+  ]);
+  const result = parseGuidanceRows(rows, { headerRowIndex: 3, columns: { studentId: 4, name: 3, stage: 2, classNo: 1 }, sheetCount: 3 });
+  assert.equal(result.canGenerate, false);
+  assert.equal(result.records.length, 0);
+  assert.ok(result.blockingIssues.some((item) => item.code === "missing_student_id"));
 });
 
 test("missing fields and unknown stages are blocking, not dropped", () => {
@@ -386,7 +400,7 @@ test("buildCorrectionWorkbook writes one styled RTL sheet with the exact request
   assert.equal(sheet.getRow(2).getCell(4).value, 500);
   assert.equal(sheet.getRow(2).getCell(4).numFmt, "0");
   assert.equal(sheet.getRow(3).getCell(4).value, 501);
-  assert.equal(sheet.getRow(4).getCell(1).value, "11/127592");
+  assert.equal(sheet.getRow(4).getCell(1).value, "11127592");
   assert.equal(sheet.getRow(4).getCell(2).value, "شروق عبدالله عثمان");
   assert.equal(sheet.getRow(4).getCell(4).value, 502);
   assert.equal(sheet.pageSetup.printArea, `A1:D${records.length + 1}`);
@@ -448,7 +462,7 @@ test("buildAllStagesWorkbook writes الصف الأول/الثاني/الثال�
   assert.equal(first.getRow(2).getCell(2).value, "نورة محمد عبد الله الشهري");
   assert.equal(first.getRow(2).getCell(3).value, "أول متوسط - 1");
   assert.equal(first.getRow(2).getCell(4).value, 101);
-  assert.equal(first.getRow(3).getCell(1).value, "11/127592");
+  assert.equal(first.getRow(3).getCell(1).value, "11127592");
   assert.equal(first.getRow(3).getCell(3).value, "أول متوسط - 2");
   assert.equal(first.getRow(3).getCell(4).value, 102);
   assert.equal(third.getRow(2).getCell(2).value, "ليان أحمد عبدالرحمن القحطاني");

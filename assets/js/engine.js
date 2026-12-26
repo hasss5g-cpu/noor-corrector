@@ -357,13 +357,9 @@ export function cleanStudentName(raw) {
   };
 }
 
-/** Trim and tidy identifiers without changing their identifying characters. */
+/** Student number digits only: drop letters, separators, spaces and slashes. */
 export function cleanStudentId(raw) {
-  return toLatinDigits(asText(raw))
-    .replace(INVISIBLE_CHARS, "")
-    .replace(TATWEEL, "")
-    .replace(/\s+/gu, " ")
-    .trim();
+  return toLatinDigits(asText(raw)).replace(/\D/g, "");
 }
 
 /** Trim and tidy the class number. Arabic-Indic digits become ASCII digits. */
@@ -516,7 +512,7 @@ export function parseGuidanceRows(rows, options = {}) {
       rowHasBlockingIssue = true;
     };
 
-    if (!studentId) block("missing_student_id", "رقم الطالب مفقود.");
+    if (!studentId) block("missing_student_id", "رقم الطالب مفقود أو لا يحتوي على أرقام.");
     if (!nameResult.name) block("missing_name", "اسم الطالب مفقود أو فارغ بعد التنظيف.");
     if (!classNumber) block("missing_class", "الفصل مفقود.");
     if (!rawStage) block("missing_stage", "رمز المرحلة مفقود.");
@@ -529,6 +525,7 @@ export function parseGuidanceRows(rows, options = {}) {
     records.push({
       row: sourceRow,
       studentId,
+      originalStudentId: rawId,
       name: nameResult.name,
       classNumber,
       stageName,
@@ -547,8 +544,8 @@ export function parseGuidanceRows(rows, options = {}) {
           "atypical_student_id",
           "warning",
           sourceRow,
-          "رقم الطالب ليس عشرة أرقام. حُفظ كما ورد دون تعديل.",
-          { studentId, value: studentId },
+          "رقم الطالب بعد إزالة الحروف والرموز والمسافات ليس عشرة أرقام. حُفظت أرقامه فقط.",
+          { studentId, value: studentId, originalValue: rawId },
         ),
       );
     }
@@ -876,7 +873,7 @@ export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
   };
 
   records.forEach((record, index) => {
-    const row = worksheet.addRow([String(record.studentId), record.name, record.classLabel, seatStart + index]);
+    const row = worksheet.addRow([cleanStudentId(record.studentId), record.name, record.classLabel, seatStart + index]);
     row.height = 24;
     const zebraFill = index % 2 === 1 ? "FFF7FAF8" : "FFFFFFFF";
     const cells = [row.getCell(1), row.getCell(2), row.getCell(3), row.getCell(4)];
@@ -979,7 +976,7 @@ function addCorrectionStageSheet(workbook, entries, definition) {
   });
 
   entries.forEach(({ record, seatNumber }, index) => {
-    const row = worksheet.addRow([String(record.studentId), record.name, record.classLabel, seatNumber]);
+    const row = worksheet.addRow([cleanStudentId(record.studentId), record.name, record.classLabel, seatNumber]);
     row.height = 24;
     const zebraFill = index % 2 === 1 ? "FFF7FAF8" : "FFFFFFFF";
     const cells = [row.getCell(1), row.getCell(2), row.getCell(3), row.getCell(4)];

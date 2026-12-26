@@ -389,7 +389,7 @@ function renderWarnings(analysis) {
   const meta = {
     atypical_student_id: {
       title: "أرقام طلاب غير قياسية",
-      description: "ليست عشرة أرقام. حُفظت كما وردت في الملف دون تعديل أو تخمين.",
+      description: "بعد إزالة الحروف والشرطات والمسافات والرموز، ليست عشرة أرقام. حُفظت الأرقام فقط.",
     },
     short_name: {
       title: "أسماء أقل من أربعة مكوّنات",
@@ -453,7 +453,12 @@ function renderWarnings(analysis) {
         value.className = "warning-chip__val";
         if (item.value !== undefined) {
           value.textContent = item.value;
-          if (code === "atypical_student_id") value.dir = "ltr";
+          if (code === "atypical_student_id") {
+            value.dir = "ltr";
+            if (item.originalValue !== undefined && item.originalValue !== item.value) {
+              value.title = `القيمة الأصلية: ${item.originalValue}`;
+            }
+          }
         } else if (item.sheetCount !== undefined) {
           value.textContent = `${formatNumber(item.sheetCount)} أوراق`;
         } else {
