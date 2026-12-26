@@ -7,8 +7,7 @@
 | --- | --- | --- | --- |
 | SheetJS Community Edition 0.20.3 | قراءة ملفات XLS و XLSX | Apache License 2.0 | `vendor/LICENSE-SheetJS.txt` |
 | ExcelJS | إنشاء ملف XLSX المنسّق | MIT | `vendor/LICENSE-ExcelJS.txt` |
-| jsPDF 2.5.1 | تجميع صفحات كشوف الرصد في ملف PDF | MIT | `vendor/LICENSE-jsPDF.txt` |
-| JSZip 3.10.1 | تعديل قالب Word في المتصفح وتوليد أوراق الإجابات | MIT (أو GPLv3، اخترنا MIT) | `vendor/LICENSE-JSZip.txt` |
+| jsPDF 2.5.1 | تجميع صفحات كشوف الرصد وأوراق الإجابات في ملف PDF | MIT | `vendor/LICENSE-jsPDF.txt` |
 | Alexandria | خط العناوين | SIL Open Font License 1.1 | `assets/fonts/OFL-Alexandria.txt` |
 | IBM Plex Sans Arabic | خط النصوص | SIL Open Font License 1.1 | `assets/fonts/OFL-IBM-Plex-Sans-Arabic.txt` |
 
@@ -16,9 +15,10 @@
 محليًا داخل المتصفح. أسماء المنتجات والعلامات المذكورة (نور، ريمارك، Excel)
 تعود إلى أصحابها، ولا يعني ذكرها وجود ارتباط أو رعاية رسمية.
 
-قائدا الإجابات العربيّة والإنجليزيّة مبنيّان من القالبين اللذين قدّمهما المستخدم، ويُعاد
-توليد الجداول فيهما داخل المتصفح. لا تُضمَّن ملفات خطوط AbuBttal Wael أو Calibri أو
-Free 3 of 9 في الموقع؛ تُستدعى أسماؤها كما في القالب الأصلي.
+ترويسة أوراق الإجابات (بما فيها الباركود والتعليمات) صورة عالية الدقة مولّدة من القالب
+الذي قدّمه المستخدم، بينما تُرسم صفوف الأسئلة والفقاعات ديناميكيًا داخل المتصفح بنفس
+الخطوط والأحجام. لا تُضمَّن ملفات خطوط AbuBttal Wael أو Calibri أو Free 3 of 9 في
+الموقع؛ تُستدعى من خطوط الجهاز كما في القالب الأصلي.
 
 ## شعار وزارة التعليم
 

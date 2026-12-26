@@ -22,7 +22,8 @@ import {
 } from "./observation-sheets.js";
 import {
   ANSWER_SHEET_DEFAULTS,
-  buildAnswerSheetDocx,
+  answerSheetFileName,
+  createAnswerSheetPdf,
   normalizeAnswerSheetCounts,
 } from "./answer-sheets.js";
 
@@ -130,6 +131,9 @@ const els = {
   answerSheetGenerateText: $("#answerSheetGenerateText"),
   answerVersionAr: $("#answerVersionAr"),
   answerVersionEn: $("#answerVersionEn"),
+  answerSheetStage: $("#answerSheetStage"),
+  answerSheetSubject: $("#answerSheetSubject"),
+  answerMcqCount: $("#answerMcqCount"),
   answerEssayCount: $("#answerEssayCount"),
   answerTrueFalseCount: $("#answerTrueFalseCount"),
   answerMatchingCount: $("#answerMatchingCount"),
@@ -1586,12 +1590,9 @@ function answerSheetVersion() {
   return els.answerVersionEn.checked ? "en" : "ar";
 }
 
-function answerSheetVersionName(version) {
-  return version === "en" ? "الإنجليزية" : "العربية";
-}
-
 function applyAnswerSheetDefaults(version = answerSheetVersion()) {
   const defaults = ANSWER_SHEET_DEFAULTS[version];
+  els.answerMcqCount.value = String(defaults.mcq);
   els.answerEssayCount.value = String(defaults.essay);
   els.answerTrueFalseCount.value = String(defaults.trueFalse);
   els.answerMatchingCount.value = String(defaults.matching);
@@ -1607,11 +1608,54 @@ function showAnswerSheetError(message) {
   els.answerSheetError.hidden = false;
 }
 
+function populateAnswerSheetTargets() {
+  const stages = state.analysis?.stats?.stageDistribution || [];
+  const stageNames = stages.map((stage) => stage.name);
+  const previousStage = els.answerSheetStage.value;
+  const preferredStage = stageNames.includes(previousStage)
+    ? previousStage
+    : stageNames.includes(els.observationStage.value)
+      ? els.observationStage.value
+      : "";
+
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "اختر المرحلة…";
+  const stageOptions = [placeholder];
+  for (const stage of stages) {
+    const option = document.createElement("option");
+    option.value = stage.name;
+    option.textContent = stage.name;
+    stageOptions.push(option);
+  }
+  els.answerSheetStage.replaceChildren(...stageOptions);
+  els.answerSheetStage.value = preferredStage;
+
+  const subjectValues = Array.from(els.answerSheetSubject.options)
+    .map((option) => option.value)
+    .filter(Boolean);
+  const previousSubject = els.answerSheetSubject.value;
+  els.answerSheetSubject.value = subjectValues.includes(previousSubject)
+    ? previousSubject
+    : subjectValues.includes(els.observationSubject.value)
+      ? els.observationSubject.value
+      : "";
+}
+
 function openAnswerSheetDialog() {
   if (state.answerSheetBusy) return;
+  if (!state.analysis?.canGenerate || !state.analysis.records?.length) {
+    showToast("ارفع ملف قاعدة الإرشاد أولًا ثم اختر المرحلة والمادة.", 4200);
+    announce("ارفع ملف قاعدة الإرشاد أولًا لإعداد أوراق الإجابات.");
+    return;
+  }
+  populateAnswerSheetTargets();
   clearAnswerSheetError();
   if (!els.answerSheetDialog.open) els.answerSheetDialog.showModal();
-  window.requestAnimationFrame(() => els.answerEssayCount.focus({ preventScroll: true }));
+  window.requestAnimationFrame(() => {
+    const first = els.answerSheetStage.value ? els.answerEssayCount : els.answerSheetStage;
+    first.focus({ preventScroll: true });
+  });
 }
 
 function closeAnswerSheetDialog() {
@@ -1622,12 +1666,29 @@ function closeAnswerSheetDialog() {
 async function handleAnswerSheetSubmit(event) {
   event?.preventDefault();
   if (state.answerSheetBusy) return;
+  if (!state.analysis?.canGenerate || !state.analysis.records?.length) {
+    showAnswerSheetError("ارفع ملف قاعدة الإرشاد أولًا لإعداد أوراق الإجابات.");
+    return;
+  }
 
   const version = answerSheetVersion();
+  const stageName = els.answerSheetStage.value;
+  const subject = els.answerSheetSubject.value;
+  if (!stageName) {
+    showAnswerSheetError("اختر المرحلة أولًا.");
+    els.answerSheetStage.focus();
+    return;
+  }
+  if (!subject) {
+    showAnswerSheetError("اختر المادة أولًا.");
+    els.answerSheetSubject.focus();
+    return;
+  }
   let counts;
   try {
     counts = normalizeAnswerSheetCounts(
       {
+        mcq: els.answerMcqCount.value,
         essay: els.answerEssayCount.value,
         trueFalse: els.answerTrueFalseCount.value,
         matching: els.answerMatchingCount.value,
@@ -1639,11 +1700,26 @@ async function handleAnswerSheetSubmit(event) {
     return;
   }
 
+  const groups = observationGroupsFor(state.analysis.records, { stageName, classNumber: "__all__" });
+  const students = groups.flatMap((group) => group.students);
+  if (!students.length) {
+    showAnswerSheetError("لا يوجد طلاب في المرحلة المختارة.");
+    return;
+  }
+  const jsPDFClass = window.jspdf?.jsPDF;
+  if (!jsPDFClass) {
+    showAnswerSheetError("تعذّر تحميل مولّد ملفات PDF. أعد تحميل الصفحة ثم حاول مرة أخرى.");
+    return;
+  }
+
   state.answerSheetBusy = true;
   clearAnswerSheetError();
   const controls = [
     els.answerVersionAr,
     els.answerVersionEn,
+    els.answerSheetStage,
+    els.answerSheetSubject,
+    els.answerMcqCount,
     els.answerEssayCount,
     els.answerTrueFalseCount,
     els.answerMatchingCount,
@@ -1653,28 +1729,44 @@ async function handleAnswerSheetSubmit(event) {
   ];
   for (const control of controls) control.disabled = true;
   els.answerSheetGenerateBtn.classList.add("is-busy");
-  els.answerSheetGenerateText.textContent = "جارٍ تجهيز ورقة الإجابة…";
-  announce(`جارٍ تجهيز ورقة إجابات الطلاب بالنسخة ${answerSheetVersionName(version)}.`);
+  els.answerSheetGenerateText.textContent = "جارٍ تجهيز أوراق الطلاب…";
+  announce(`جارٍ تجهيز أوراق إجابات ${formatNumber(students.length)} طالبًا في ${stageName}.`);
   await nextPaint();
 
   try {
-    const result = await buildAnswerSheetDocx({ version, counts });
+    const result = await createAnswerSheetPdf({
+      version,
+      counts,
+      students,
+      stageName,
+      subject,
+      jsPDF: jsPDFClass,
+      onProgress: (done, total) => {
+        els.answerSheetGenerateText.textContent = `جارٍ تجهيز ${formatNumber(done)} من ${formatNumber(total)}…`;
+      },
+    });
     const url = URL.createObjectURL(result.blob);
     state.objectUrls.add(url);
-    triggerDownload(url, result.fileName);
-    showToast(`تم توليد ورقة إجابات الطلاب (${answerSheetVersionName(version)}) وبدأ تنزيلها.`, 4500);
-    announce(`تم توليد ${result.fileName} وتنزيله.`);
+    const fileName = answerSheetFileName({ version, stageName, subject });
+    triggerDownload(url, fileName);
+    showToast(
+      `تم توليد أوراق إجابات PDF — ${stageName} (${subject})، ${studentCountPhrase(result.students)}، ولكل طالب ورقة باسمه.`,
+      5000,
+    );
+    announce(
+      `تم توليد ${fileName} بصيغة PDF. يحتوي ${result.students} ورقة إجابة، ورقة مستقلة لكل طالب.`,
+    );
     if (els.answerSheetDialog.open) els.answerSheetDialog.close();
   } catch (error) {
-    console.error("Could not create the student answer sheet:", error);
-    showAnswerSheetError("تعذّر تجهيز ورقة الإجابة. تحقّق من القيم وحاول مرة أخرى.");
-    showToast("تعذّر تجهيز ورقة الإجابة. حاول مرة أخرى.", 4200);
-    announce("تعذّر تجهيز ورقة إجابات الطلاب.");
+    console.error("Could not create the student answer sheets:", error);
+    showAnswerSheetError("تعذّر تجهيز أوراق الإجابة. تحقّق من القيم وحاول مرة أخرى.");
+    showToast("تعذّر تجهيز أوراق الإجابة. حاول مرة أخرى.", 4200);
+    announce("تعذّر تجهيز أوراق إجابات الطلاب.");
   } finally {
     state.answerSheetBusy = false;
     for (const control of controls) control.disabled = false;
     els.answerSheetGenerateBtn.classList.remove("is-busy");
-    els.answerSheetGenerateText.textContent = "توليد ورقة الإجابة";
+    els.answerSheetGenerateText.textContent = "توليد أوراق الإجابة";
   }
 }
 
@@ -1733,6 +1825,9 @@ function boot() {
 
   els.answerSheetOpenBtn.addEventListener("click", openAnswerSheetDialog);
   els.answerSheetForm.addEventListener("submit", handleAnswerSheetSubmit);
+  els.answerSheetForm.addEventListener("input", () => {
+    if (!state.answerSheetBusy) clearAnswerSheetError();
+  });
   els.answerSheetCloseBtn.addEventListener("click", closeAnswerSheetDialog);
   els.answerSheetCancelBtn.addEventListener("click", closeAnswerSheetDialog);
   const onAnswerVersionChange = () => {

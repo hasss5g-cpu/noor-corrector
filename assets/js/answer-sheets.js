@@ -1,74 +1,136 @@
 /**
- * Student answer-sheet generator.
+ * OMR student answer-sheet generator (Canvas → PDF).
  *
- * The two DOCX files in assets/templates are the supplied central-exam
- * templates with their second table switched from an absolutely-positioned
- * table to a normal flowing table (so varying row counts can paginate
- * correctly). Everything else is edited in the browser with JSZip: bubble
- * fonts, sizes, headers, instructions and barcodes stay untouched.
+ * The fixed header is a high-resolution crop of the supplied Word template
+ * (same header in its Arabic and English versions); every dynamic section is
+ * drawn with the same Calibri point sizes and the same AbuBttal Wael bubble
+ * glyph size as the template. One A4 page is produced for each student, with
+ * the student name, class and chosen subject printed in the header fields.
  */
 
 export const ANSWER_SHEET_DEFAULTS = Object.freeze({
-  ar: Object.freeze({ essay: 1, trueFalse: 20, matching: 10 }),
-  en: Object.freeze({ essay: 1, trueFalse: 10, matching: 10 }),
+  ar: Object.freeze({ mcq: 30, essay: 1, trueFalse: 20, matching: 10 }),
+  en: Object.freeze({ mcq: 30, essay: 1, trueFalse: 10, matching: 10 }),
 });
 
 export const ANSWER_SHEET_LIMITS = Object.freeze({
+  mcq: Object.freeze({ min: 1, max: 30 }),
   essay: Object.freeze({ min: 1, max: 10 }),
   trueFalse: Object.freeze({ min: 1, max: 20 }),
   matching: Object.freeze({ min: 1, max: 20 }),
 });
 
-const WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-const ARABIC_BUBBLES = ["أ", "ب", "ج", "د", "هـ", "و", "ز", "ح", "ط", "ي", "ك"];
-const ENGLISH_BUBBLES = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"];
-const ENGLISH_MCQ_OPTIONS = ["D", "C", "B", "A"];
+export const ANSWER_SHEET_RENDER_SCALE = 1.8;
 
-function column(element, localName) {
-  return Array.from(element.children).filter((child) => child.localName === localName);
-}
+const PAGE = Object.freeze({ width: 794, height: 1123, headerHeight: 321.45, bottom: 1110 });
+const TWIP = 1 / 15; // one twentieth of a point, expressed in 96-dpi CSS pixels
+const PT = 4 / 3; // points → CSS pixels
+const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
+const BUBBLE_FONT = '"AbuBttal Wael", "IBM Plex Sans Arabic", Tahoma, sans-serif';
+const FONT_HEADING = `700 ${14 * PT}px ${BODY_FONT}`;
+const FONT_LABEL = `400 ${12 * PT}px ${BODY_FONT}`;
+const FONT_SCORE = `400 ${10 * PT}px ${BODY_FONT}`;
+const FONT_BUBBLE = `400 ${12 * PT}px ${BUBBLE_FONT}`;
+const FONT_HEADER_VALUE = `400 16px ${BODY_FONT}`;
+const FONT_BUBBLE_FALLBACK = `600 10.5px "IBM Plex Sans Arabic", Tahoma, sans-serif`;
+const ANSWER_HEADER_URL = new URL("../img/answer-sheets/header-ar.png", import.meta.url).href;
 
-function rowsOf(table) {
-  return column(table, "tr");
-}
+const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+const ARABIC_OPTIONS = ["أ", "ب", "ج", "د"];
+const ENGLISH_OPTIONS = ["A", "B", "C", "D"];
+const ARABIC_MATCH = ["أ", "ب", "ج", "د", "هـ", "و", "ز", "ح", "ط", "ي", "ك"];
+const ENGLISH_MATCH = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"];
+const SCORE_LABELS = ["20", "10", "9", "8", "7", "6", "5", "4", "3", "2", "1", "0.75", "0.50", "0.25", "0"];
 
-function cellsOf(row) {
-  return column(row, "tc");
-}
+// Column widths in twips, in Word XML order. The tables in both supplied
+// templates are right-to-left, so column 0 is the right-most column on paper.
+const GRID_WIDTHS = {
+  ar: [540, 540, 504, 507, 540, 506, 507, 540, 540, 509, 508, 508, 507, 531, 606, 606, 606, 511, 511, 511, 441],
+  en: [404, 470, 470, 470, 505, 576, 490, 523, 506, 506, 506, 507, 564, 495, 507, 529, 529, 528, 501, 596, 284],
+};
 
-function setCellText(cell, value) {
-  const texts = cell.getElementsByTagNameNS(WORD_NS, "t");
-  if (!texts.length) return false;
-  texts[0].textContent = value;
-  for (let index = 1; index < texts.length; index += 1) texts[index].textContent = "";
-  return true;
-}
-
-function clearCellText(cell) {
-  const texts = cell.getElementsByTagNameNS(WORD_NS, "t");
-  for (const text of Array.from(texts)) text.textContent = "";
-}
-
-function appendTextNode(doc, parent, value, runPrototype) {
-  const paragraph = parent.getElementsByTagNameNS(WORD_NS, "p")[0];
-  if (!paragraph) throw new Error("Answer sheet cell has no paragraph");
-  const run = runPrototype
-    ? runPrototype.cloneNode(true)
-    : doc.createElementNS(WORD_NS, "w:r");
-  let textNode = run.getElementsByTagNameNS(WORD_NS, "t")[0];
-  if (!textNode) {
-    textNode = doc.createElementNS(WORD_NS, "w:t");
-    run.appendChild(textNode);
+function columnCenters(widths) {
+  const centers = new Array(widths.length);
+  let x = (PAGE.width - widths.reduce((sum, width) => sum + width, 0) * TWIP) / 2;
+  for (let index = widths.length - 1; index >= 0; index -= 1) {
+    const width = widths[index] * TWIP;
+    centers[index] = x + width / 2;
+    x += width;
   }
-  textNode.textContent = value;
-  paragraph.appendChild(run);
-  return run;
+  return centers;
 }
 
-function insertRowsBefore(table, cursor, rows) {
-  for (const row of rows) table.insertBefore(row, cursor);
-}
+const CENTERS = { ar: columnCenters(GRID_WIDTHS.ar), en: columnCenters(GRID_WIDTHS.en) };
+
+// Reading-order groups: Arabic right→left, English left→right, exactly as the
+// two supplied templates lay their 30 multiple-choice questions out.
+const MCQ_GROUPS = {
+  ar: [
+    { label: 1, options: [2, 3, 4, 5] },
+    { label: 8, options: [9, 10, 11, 12] },
+    { label: 15, options: [16, 17, 18, 19] },
+  ],
+  en: [
+    { label: 19, options: [18, 17, 16, 15] },
+    { label: 12, options: [11, 10, 9, 8] },
+    { label: 5, options: [4, 3, 2, 1] },
+  ],
+};
+
+// The two true/false columns in the Arabic template and the single T/F column
+// in the English template. Matching bubbles are stored in reading order.
+const LOWER_GROUPS = {
+  ar: {
+    tf: [
+      { label: 0, bubbles: [1, 2] },
+      { label: 4, bubbles: [5, 6] },
+    ],
+    tfChars: ["ص", "خ"],
+    tfCols: 10,
+    match: { label: 8, bubbles: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] },
+    matchChars: ARABIC_MATCH,
+    headingCenters: [644.3, 271.8],
+  },
+  en: {
+    tf: [{ label: 18, bubbles: [17, 16] }],
+    tfChars: ["T", "F"],
+    tfCols: 1,
+    match: { label: 12, bubbles: [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1] },
+    matchChars: ENGLISH_MATCH,
+    headingCenters: [158.3, 517.4],
+  },
+};
+
+const ROW_HEIGHTS = {
+  ar: {
+    mcqHeading: 316 * TWIP,
+    mcqGap: 316 * TWIP,
+    mcqRows: Array(10).fill(397 * TWIP),
+    lowerHeading: 397 * TWIP,
+    lowerGap: 397 * TWIP,
+    lowerRows: Array(20).fill(397 * TWIP),
+    essayHeading: 397 * TWIP,
+    essayBubble: 397 * TWIP,
+    essayLabel: 397 * TWIP,
+  },
+  en: {
+    subjectiveHeading: 362 * TWIP,
+    subjectiveBubble: 500 * TWIP,
+    subjectiveLabel: 550 * TWIP,
+    mcqHeading: 362 * TWIP,
+    mcqGap: 362 * TWIP,
+    mcqRows: [362, 362, 362, 362, 362, 362, 393, 393, 362, 362].map((twips) => twips * TWIP),
+    lowerHeading: 362 * TWIP,
+    lowerGap: 362 * TWIP,
+    lowerRows: [362, 393, 393, 362, 362, 362, 362, 362, 362, 362, 362, 362, 362, 362, 362, 362, 362, 362, 362, 362].map(
+      (twips) => twips * TWIP,
+    ),
+  },
+};
+
+let headerImagePromise = null;
+let bubbleFontReady = false;
+let bubbleFontChecked = false;
 
 function validateVersion(version) {
   if (version !== "ar" && version !== "en") throw new Error("نسخة ورقة الإجابة غير معروفة.");
@@ -76,160 +138,474 @@ function validateVersion(version) {
 
 export function normalizeAnswerSheetCounts(counts, version = "ar") {
   validateVersion(version);
-  const normalized = {
-    essay: Number(counts?.essay),
-    trueFalse: Number(counts?.trueFalse),
-    matching: Number(counts?.matching),
+  const normalized = {};
+  const names = {
+    mcq: "فقرات الاختيار من متعدد",
+    essay: "فقرات السؤال المقالي",
+    trueFalse: "فقرات السؤال صح وخطأ",
+    matching: "فقرات سؤال المزاوجة",
   };
   for (const key of Object.keys(ANSWER_SHEET_LIMITS)) {
     const limit = ANSWER_SHEET_LIMITS[key];
-    if (!Number.isInteger(normalized[key]) || normalized[key] < limit.min || normalized[key] > limit.max) {
-      const label = { essay: "فقرات السؤال المقالي", trueFalse: "فقرات السؤال صح وخطأ", matching: "فقرات سؤال المزاوجة" }[key];
-      throw new RangeError(`عدد ${label} يجب أن يكون بين ${limit.min} و${limit.max}.`);
+    const value = Number(counts?.[key]);
+    if (!Number.isInteger(value) || value < limit.min || value > limit.max) {
+      throw new RangeError(`عدد ${names[key]} يجب أن يكون بين ${limit.min} و${limit.max}.`);
     }
+    normalized[key] = value;
   }
   return normalized;
 }
 
-export function answerSheetFileName(version, counts) {
+function safeFilePart(value, fallback) {
+  return String(value ?? "")
+    .replace(/[\\/:*?"<>|]/g, " - ")
+    .replace(/\s+/gu, " ")
+    .trim()
+    .slice(0, 70) || fallback;
+}
+
+export function answerSheetFileName({ version = "ar", stageName, subject }) {
   validateVersion(version);
-  const label = version === "en" ? "إنجليزي" : "عربي";
-  return `ورقة إجابات الطلاب - ${label} - مقالي ${counts.essay} - صح وخطأ ${counts.trueFalse} - مزاوجة ${counts.matching}.docx`;
+  const suffix = version === "en" ? " - النسخة الإنجليزية" : "";
+  return `أوراق إجابات الطلاب - ${safeFilePart(stageName, "المرحلة")} - ${safeFilePart(subject, "المادة")}${suffix}.pdf`;
 }
 
-function mutateArabic(table, rows, counts) {
-  const { essay, trueFalse, matching } = counts;
-  const prototype = rows[15];
-  const labelPrototype = cellsOf(prototype)[0].cloneNode(true);
-
-  // T/F uses two columns of up to ten items. Matching has one column.
-  const tfRows = trueFalse <= 10 ? trueFalse : Math.max(10, trueFalse - 10);
-  const combinedRowCount = Math.max(tfRows, matching);
-  const combinedRows = [];
-  for (let index = 0; index < combinedRowCount; index += 1) {
-    const row = prototype.cloneNode(true);
-    const cells = cellsOf(row);
-    for (const cell of cells) clearCellText(cell);
-    if (index < Math.min(10, trueFalse)) {
-      setCellText(cells[0], `${index + 1}-`);
-      setCellText(cells[1], "ص");
-      setCellText(cells[2], "خ");
-    }
-    if (10 + index < trueFalse) {
-      setCellText(cells[4], `${11 + index}-`);
-      setCellText(cells[5], "ص");
-      setCellText(cells[6], "خ");
-    }
-    if (index < matching) {
-      setCellText(cells[8], `${index + 1}-`);
-      ARABIC_BUBBLES.forEach((bubble, bubbleIndex) => setCellText(cells[9 + bubbleIndex], bubble));
-    }
-    combinedRows.push(row);
-  }
-  const combinedAnchor = rows[14];
-  for (const old of rows.slice(15, 25)) table.removeChild(old);
-  insertRowsBefore(table, combinedAnchor.nextSibling, combinedRows);
-
-  const bubblePrototype = rows[27];
-  const labelRowPrototype = rows[28];
-  const essayCursor = labelRowPrototype.nextSibling;
-  for (const old of [bubblePrototype, labelRowPrototype]) table.removeChild(old);
-  const essayRows = [];
-  for (let index = 0; index < essay; index += 1) {
-    const bubbleRow = bubblePrototype.cloneNode(true);
-    if (essay > 1) {
-      const labelCell = labelPrototype.cloneNode(true);
-      setCellText(labelCell, `${index + 1}-`);
-      bubbleRow.replaceChild(labelCell, cellsOf(bubbleRow)[0]);
-    }
-    essayRows.push(bubbleRow, labelRowPrototype.cloneNode(true));
-  }
-  insertRowsBefore(table, essayCursor, essayRows);
+function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.decoding = "async";
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Could not load the answer-sheet header"));
+    image.src = url;
+  });
 }
 
-function mutateEnglish(doc, table, rows, counts) {
-  const { essay, trueFalse, matching } = counts;
-
-  // The supplied English template shows B in the fourth bubble for rows 4+.
-  // Restore the intended D option while keeping every glyph size/position.
-  for (let index = 5; index <= 14; index += 1) {
-    const cells = cellsOf(rows[index]);
-    for (const cellIndex of [1, 8, 15]) setCellText(cells[cellIndex], "D");
+function getHeaderImage() {
+  if (!headerImagePromise) {
+    headerImagePromise = loadImage(ANSWER_HEADER_URL).catch((error) => {
+      headerImagePromise = null;
+      throw error;
+    });
   }
+  return headerImagePromise;
+}
 
-  const prototype = rows[18];
-  const lowerLabelCell = cellsOf(prototype)[18].cloneNode(true);
-  const runPrototype = lowerLabelCell.getElementsByTagNameNS(WORD_NS, "r")[0]?.cloneNode(true) || null;
-  const combinedRowCount = Math.max(trueFalse, matching);
-  const combinedRows = [];
-  for (let index = 0; index < combinedRowCount; index += 1) {
-    const row = prototype.cloneNode(true);
-    const cells = cellsOf(row);
-    for (const cell of cells) clearCellText(cell);
-    if (index < trueFalse) {
-      setCellText(cells[18], `${index + 1}-`);
-      setCellText(cells[17], "T");
-      setCellText(cells[16], "F");
+async function prepareFonts() {
+  if (!bubbleFontChecked) {
+    bubbleFontChecked = true;
+    try {
+      await document.fonts.load(`${12 * PT}px "AbuBttal Wael"`, "أ ب ج د ص خ A B C D {");
+      const loaded = Array.from(document.fonts).some(
+        (face) => face.family.replace(/["']/g, "") === "AbuBttal Wael" && face.status === "loaded",
+      );
+      bubbleFontReady = loaded;
+    } catch {
+      bubbleFontReady = false;
     }
-    if (index < matching) {
-      setCellText(cells[12], `${index + 1}-`);
-      ENGLISH_BUBBLES.forEach((bubble, bubbleIndex) => {
-        setCellText(cells[11 - bubbleIndex], bubble);
+  }
+  if (document.fonts.ready) await document.fonts.ready;
+}
+
+function arabicNumber(value) {
+  return String(value)
+    .replace(/[0-9]/g, (digit) => ARABIC_DIGITS[Number(digit)])
+    .replace(/\./g, "٫");
+}
+
+function questionLabel(number) {
+  return `${arabicNumber(number)}-`;
+}
+
+function setText(ctx, text, x, y, options = {}) {
+  const { font = FONT_LABEL, align = "center", direction = "ltr", color = "#000000" } = options;
+  ctx.save();
+  ctx.font = font;
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  ctx.direction = direction;
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+function drawHeading(ctx, text, x, y, direction, underline) {
+  ctx.save();
+  ctx.font = FONT_HEADING;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.direction = direction;
+  ctx.fillStyle = "#000000";
+  ctx.fillText(text, x, y);
+  if (underline) {
+    const width = ctx.measureText(text).width;
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(x - width / 2, y + 9.2);
+    ctx.lineTo(x + width / 2, y + 9.2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawFallbackBubble(ctx, char, x, y) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, 7.55, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.strokeStyle = "#000000";
+  ctx.lineWidth = 1.15;
+  ctx.stroke();
+  if (char !== "{") {
+    setText(ctx, char, x, y + 0.55, {
+      font: FONT_BUBBLE_FALLBACK,
+      direction: "ltr",
+    });
+  }
+  ctx.restore();
+}
+
+function drawBubble(ctx, char, x, y) {
+  if (bubbleFontReady && char !== "{") {
+    setText(ctx, char, x, y, { font: FONT_BUBBLE, direction: "ltr" });
+    return;
+  }
+  drawFallbackBubble(ctx, char, x, y);
+}
+
+function fitTextSize(ctx, text, maxWidth, startSize, minSize, family = BODY_FONT, weight = 400) {
+  let size = startSize;
+  while (size > minSize) {
+    ctx.font = `${weight} ${size}px ${family}`;
+    if (ctx.measureText(text).width <= maxWidth) break;
+    size -= 0.25;
+  }
+  return size;
+}
+
+function drawHeaderValue(ctx, text, right, baseline, maxWidth, startSize, minSize) {
+  const value = String(text || "").trim();
+  if (!value) return;
+  ctx.save();
+  ctx.direction = "rtl";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#000000";
+  const size = fitTextSize(ctx, value, maxWidth, startSize, minSize);
+  ctx.font = `400 ${size}px ${BODY_FONT}`;
+  ctx.fillText(value, right, baseline);
+  ctx.restore();
+}
+
+function drawStudentHeader(ctx, student, subject) {
+  // Baselines and right-hand edges were measured from the Word-rendered
+  // template header. The printed labels stay untouched; we only add values.
+  drawHeaderValue(ctx, student.name, 390.6, 199.3, 250, 16, 12);
+  drawHeaderValue(ctx, student.classLabel, 355.5, 268.4, 214, 18.66, 13.3);
+  drawHeaderValue(ctx, subject, 368.5, 304.9, 224, 18.66, 13.3);
+}
+
+function mcqRowHeights(version) {
+  return ROW_HEIGHTS[version].mcqRows;
+}
+
+function mcqRowCount(counts) {
+  return Math.min(10, counts.mcq);
+}
+
+function mcqSectionHeight(version, counts) {
+  const geometry = ROW_HEIGHTS[version];
+  const rows = mcqRowCount(counts);
+  const heights = mcqRowHeights(version);
+  return (
+    geometry.mcqHeading +
+    geometry.mcqGap +
+    heights.slice(0, rows).reduce((sum, height) => sum + height, 0) +
+    geometry.mcqHeading
+  );
+}
+
+function drawMcqSection(ctx, version, counts, top) {
+  const geometry = ROW_HEIGHTS[version];
+  const centers = CENTERS[version];
+  const rows = mcqRowCount(counts);
+  const heights = mcqRowHeights(version);
+  const direction = version === "ar" ? "rtl" : "ltr";
+  const options = version === "ar" ? ARABIC_OPTIONS : ENGLISH_OPTIONS;
+
+  drawHeading(
+    ctx,
+    version === "ar" ? "اختياري من متعدد" : "Multiple Choice",
+    PAGE.width / 2,
+    top + geometry.mcqHeading / 2,
+    direction,
+    version === "en",
+  );
+
+  let rowTop = top + geometry.mcqHeading + geometry.mcqGap;
+  for (let row = 0; row < rows; row += 1) {
+    const rowHeight = heights[row];
+    const centerY = rowTop + rowHeight / 2;
+    MCQ_GROUPS[version].forEach((group, groupIndex) => {
+      const number = groupIndex * 10 + row + 1;
+      if (number > counts.mcq) return;
+      setText(ctx, questionLabel(number), centers[group.label], centerY, {
+        font: FONT_LABEL,
+        direction,
+      });
+      group.options.forEach((column, optionIndex) => {
+        drawBubble(ctx, options[optionIndex], centers[column], centerY);
+      });
+    });
+    rowTop += rowHeight;
+  }
+}
+
+function lowerRowHeights(version, count) {
+  const geometry = ROW_HEIGHTS[version];
+  const heights = [];
+  for (let index = 0; index < count; index += 1) {
+    if (index < geometry.lowerRows.length) heights.push(geometry.lowerRows[index]);
+    else heights.push(geometry.lowerRows[geometry.lowerRows.length - 1]);
+  }
+  return heights;
+}
+
+function lowerRowCount(version, counts) {
+  if (version === "en") return Math.max(counts.trueFalse, counts.matching);
+  const tfRows = counts.trueFalse <= 10 ? counts.trueFalse : Math.max(10, counts.trueFalse - 10);
+  return Math.max(tfRows, counts.matching);
+}
+
+function lowerSectionHeight(version, counts) {
+  const geometry = ROW_HEIGHTS[version];
+  const rows = lowerRowHeights(version, lowerRowCount(version, counts));
+  return (
+    geometry.lowerHeading +
+    geometry.lowerGap +
+    rows.reduce((sum, height) => sum + height, 0) +
+    geometry.lowerHeading
+  );
+}
+
+function drawLowerSection(ctx, version, counts, top) {
+  const geometry = ROW_HEIGHTS[version];
+  const centers = CENTERS[version];
+  const groups = LOWER_GROUPS[version];
+  const direction = version === "ar" ? "rtl" : "ltr";
+
+  drawHeading(
+    ctx,
+    version === "ar" ? "الصواب والخطأ" : "True / False",
+    groups.headingCenters[0],
+    top + geometry.lowerHeading / 2,
+    direction,
+    true,
+  );
+  drawHeading(
+    ctx,
+    version === "ar" ? "المزاوجة" : "Match",
+    groups.headingCenters[1],
+    top + geometry.lowerHeading / 2,
+    direction,
+    true,
+  );
+
+  const rows = lowerRowHeights(version, lowerRowCount(version, counts));
+  let rowTop = top + geometry.lowerHeading + geometry.lowerGap;
+  for (let row = 0; row < rows.length; row += 1) {
+    const centerY = rowTop + rows[row] / 2;
+
+    groups.tf.forEach((group, columnIndex) => {
+      const number = row + 1 + columnIndex * groups.tfCols;
+      if (number > counts.trueFalse) return;
+      setText(ctx, questionLabel(number), centers[group.label], centerY, {
+        font: FONT_LABEL,
+        direction,
+      });
+      group.bubbles.forEach((column, bubbleIndex) => {
+        drawBubble(ctx, groups.tfChars[bubbleIndex], centers[column], centerY);
+      });
+    });
+
+    if (row < counts.matching) {
+      setText(ctx, questionLabel(row + 1), centers[groups.match.label], centerY, {
+        font: FONT_LABEL,
+        direction,
+      });
+      groups.match.bubbles.forEach((column, bubbleIndex) => {
+        drawBubble(ctx, groups.matchChars[bubbleIndex], centers[column], centerY);
       });
     }
-    combinedRows.push(row);
+    rowTop += rows[row];
   }
-  for (const old of rows.slice(18, 28)) table.removeChild(old);
-  const combinedCursor = rows[17].nextSibling;
-  insertRowsBefore(table, combinedCursor, combinedRows);
+}
 
-  const bubblePrototype = rows[1];
-  const labelPrototype = rows[2];
-  const essayCursor = labelPrototype.nextSibling;
-  for (const old of [bubblePrototype, labelPrototype]) table.removeChild(old);
-  const essayRows = [];
-  for (let index = 0; index < essay; index += 1) {
-    const bubbleRow = bubblePrototype.cloneNode(true);
-    if (essay > 1) {
-      const labelCell = cellsOf(prototype)[18].cloneNode(true);
-      clearCellText(labelCell);
-      appendTextNode(doc, labelCell, `${index + 1}-`, runPrototype);
-      bubbleRow.replaceChild(labelCell, cellsOf(bubbleRow)[2]);
-    }
-    essayRows.push(bubbleRow, labelPrototype.cloneNode(true));
+function essaySectionHeight(version, counts) {
+  const geometry = ROW_HEIGHTS[version];
+  if (version === "ar") {
+    return geometry.essayHeading + counts.essay * (geometry.essayBubble + geometry.essayLabel);
   }
-  insertRowsBefore(table, essayCursor, essayRows);
+  return geometry.subjectiveHeading + counts.essay * (geometry.subjectiveBubble + geometry.subjectiveLabel);
+}
+
+function drawEssaySection(ctx, version, counts, top) {
+  const geometry = ROW_HEIGHTS[version];
+  const centers = CENTERS[version];
+  const direction = version === "ar" ? "rtl" : "ltr";
+  const headingHeight = version === "ar" ? geometry.essayHeading : geometry.subjectiveHeading;
+  const bubbleHeight = version === "ar" ? geometry.essayBubble : geometry.subjectiveBubble;
+  const labelHeight = version === "ar" ? geometry.essayLabel : geometry.subjectiveLabel;
+  const bubbleColumns = version === "ar" ? [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] : [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+  const itemLabelColumn = version === "ar" ? 0 : 2;
+
+  drawHeading(
+    ctx,
+    version === "ar" ? "خاص بالمعلمة : السؤال المقالي" : "Subjective",
+    PAGE.width / 2,
+    top + headingHeight / 2,
+    direction,
+    true,
+  );
+
+  for (let item = 0; item < counts.essay; item += 1) {
+    const pairTop = top + headingHeight + item * (bubbleHeight + labelHeight);
+    const bubbleCenter = pairTop + bubbleHeight / 2;
+    if (counts.essay > 1) {
+      setText(ctx, questionLabel(item + 1), centers[itemLabelColumn], bubbleCenter, {
+        font: FONT_LABEL,
+        direction,
+      });
+    }
+    bubbleColumns.forEach((column) => drawBubble(ctx, "{", centers[column], bubbleCenter));
+
+    const labelCenter = pairTop + bubbleHeight + labelHeight / 2;
+    bubbleColumns.forEach((column, scoreIndex) => {
+      setText(ctx, arabicNumber(SCORE_LABELS[scoreIndex]), centers[column], labelCenter, {
+        font: FONT_SCORE,
+        direction,
+      });
+    });
+  }
+}
+
+function buildSections(version, counts) {
+  const mcq = {
+    height: mcqSectionHeight(version, counts),
+    draw: (ctx, top) => drawMcqSection(ctx, version, counts, top),
+  };
+  const lower = {
+    height: lowerSectionHeight(version, counts),
+    draw: (ctx, top) => drawLowerSection(ctx, version, counts, top),
+  };
+  const essay = {
+    height: essaySectionHeight(version, counts),
+    draw: (ctx, top) => drawEssaySection(ctx, version, counts, top),
+  };
+  return version === "ar" ? [mcq, lower, essay] : [essay, mcq, lower];
+}
+
+function layoutStudentPages(version, counts) {
+  const available = PAGE.bottom - PAGE.headerHeight;
+  const pages = [];
+  let current = [];
+  let y = PAGE.headerHeight;
+  for (const section of buildSections(version, counts)) {
+    if (section.height > available + 0.01) {
+      throw new Error("الأعداد المختارة أكبر من سعة ورقة الإجابة.");
+    }
+    if (current.length && y + section.height > PAGE.bottom) {
+      pages.push(current);
+      current = [];
+      y = PAGE.headerHeight;
+    }
+    current.push({ section, y });
+    y += section.height;
+  }
+  if (current.length) pages.push(current);
+  return pages;
+}
+
+function drawAnswerSheetPage(canvas, headerImage, version, counts, layout, student, subject, scale) {
+  const width = Math.round(PAGE.width * scale);
+  const height = Math.round(PAGE.height * scale);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.clearRect(0, 0, PAGE.width, PAGE.height);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, PAGE.width, PAGE.height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(headerImage, 0, 0, PAGE.width, PAGE.headerHeight);
+  drawStudentHeader(ctx, student, subject);
+  for (const item of layout) item.section.draw(ctx, item.y);
 }
 
 /**
- * Build one printable blank answer sheet DOCX from the supplied template.
- * @param {"ar"|"en"} version
- * @param {{essay:number,trueFalse:number,matching:number}} rawCounts
- * @returns {Promise<{blob: Blob, fileName: string, counts: object}>}
+ * Render all students of the chosen stage into one PDF: one independent
+ * answer sheet per student, with the student name printed on every page of
+ * that student's sheet.
+ *
+ * @param {object} options
+ * @param {"ar"|"en"} [options.version]
+ * @param {{mcq:number,essay:number,trueFalse:number,matching:number}} options.counts
+ * @param {Array<{name:string,classLabel:string}>} options.students
+ * @param {string} options.stageName
+ * @param {string} options.subject
+ * @param {typeof import("../vendor/jspdf.umd.min.js").jsPDF} options.jsPDF
+ * @param {(done:number,total:number)=>void} [options.onProgress]
  */
-export async function buildAnswerSheetDocx({ version = "ar", counts } = {}) {
+export async function createAnswerSheetPdf(options) {
+  const version = options.version || "ar";
   validateVersion(version);
-  const normalized = normalizeAnswerSheetCounts(counts, version);
-  if (!window.JSZip) throw new Error("تعذّر تحميل أداة إنشاء ملفات Word.");
+  const counts = normalizeAnswerSheetCounts(options.counts, version);
+  const students = options.students || [];
+  if (!students.length) throw new Error("لا يوجد طلاب في المرحلة المختارة.");
+  if (!options.jsPDF) throw new Error("jsPDF is not available");
+  if (!options.subject) throw new Error("اختر المادة أولًا.");
 
-  const templateUrl = new URL(`../templates/answer-sheet-${version}.docx`, import.meta.url);
-  const response = await fetch(templateUrl, { cache: "no-store" });
-  if (!response.ok) throw new Error("تعذّر تحميل قالب ورقة الإجابة.");
-  const zip = await window.JSZip.loadAsync(await response.arrayBuffer());
-  const documentEntry = zip.file("word/document.xml");
-  if (!documentEntry) throw new Error("قالب ورقة الإجابة غير صالح.");
-  const xml = await documentEntry.async("string");
-  const doc = new DOMParser().parseFromString(xml, "application/xml");
-  if (doc.getElementsByTagName("parsererror").length) throw new Error("تعذّر قراءة قالب ورقة الإجابة.");
-  const table = doc.getElementsByTagNameNS(WORD_NS, "tbl")[1];
-  if (!table) throw new Error("قالب ورقة الإجابة غير مكتمل.");
-  const rows = rowsOf(table);
-  if (version === "ar") mutateArabic(table, rows, normalized);
-  else mutateEnglish(doc, table, rows, normalized);
+  await prepareFonts();
+  const headerImage = await getHeaderImage();
+  const pages = layoutStudentPages(version, counts);
+  const pdf = new options.jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+    compress: true,
+  });
+  pdf.setProperties({
+    title: `أوراق إجابات الطلاب - ${options.stageName} - ${options.subject}`,
+    subject: `أوراق إجابات OMR لطلاب ${options.stageName} - ${options.subject}`,
+    author: "مساند ريمارك omr",
+    creator: "مساند ريمارك omr — مولّد أوراق إجابات الطلاب",
+    keywords: "OMR, ريمارك, أوراق إجابات, مساند ريمارك omr",
+  });
 
-  const serialized = new XMLSerializer().serializeToString(doc);
-  const bodyXml = serialized.replace(/^<\?xml[^>]*>\s*/, "");
-  zip.file("word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n${bodyXml}`);
-  const blob = await zip.generateAsync({ type: "blob", mimeType: DOCX_MIME, compression: "DEFLATE" });
-  return { blob, fileName: answerSheetFileName(version, normalized), counts: normalized };
+  const canvas = document.createElement("canvas");
+  const scale = options.scale || ANSWER_SHEET_RENDER_SCALE;
+  const imageType = options.imageType || "image/jpeg";
+  const quality = options.quality ?? 0.82;
+  let pageIndex = 0;
+  for (let studentIndex = 0; studentIndex < students.length; studentIndex += 1) {
+    options.onProgress?.(studentIndex + 1, students.length);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const student = students[studentIndex];
+    for (const layout of pages) {
+      drawAnswerSheetPage(canvas, headerImage, version, counts, layout, student, options.subject, scale);
+      const imageData = canvas.toDataURL(imageType, quality);
+      const format = imageType === "image/png" ? "PNG" : "JPEG";
+      if (pageIndex === 0) pdf.addImage(imageData, format, 0, 0, 210, 297, undefined, "FAST");
+      else {
+        pdf.addPage("a4", "portrait");
+        pdf.addImage(imageData, format, 0, 0, 210, 297, undefined, "FAST");
+      }
+      pageIndex += 1;
+    }
+  }
+  canvas.width = 1;
+  canvas.height = 1;
+  return { blob: pdf.output("blob"), pageCount: pageIndex, students: students.length };
 }

@@ -4,6 +4,14 @@
    ========================================================================== */
 
 /* ---------- Fonts ---------- */
+/* Installed with the supplied exam template; never downloaded or bundled. */
+@font-face {
+  font-family: "AbuBttal Wael";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: local("AbuBttal Wael");
+}
 @font-face {
   font-family: "Alexandria";
   font-style: normal;
@@ -5090,7 +5098,7 @@ button:focus-visible {
 }
 
 .answer-counts {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-top: 16px;
 }

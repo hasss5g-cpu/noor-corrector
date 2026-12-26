@@ -588,36 +588,41 @@ test("signature lines use exactly 25 dots after each role and before التوق�
 
 test("answer-sheet defaults, count validation, and file names match both templates", () => {
   assert.deepEqual(ANSWER_SHEET_DEFAULTS, {
-    ar: { essay: 1, trueFalse: 20, matching: 10 },
-    en: { essay: 1, trueFalse: 10, matching: 10 },
+    ar: { mcq: 30, essay: 1, trueFalse: 20, matching: 10 },
+    en: { mcq: 30, essay: 1, trueFalse: 10, matching: 10 },
   });
   assert.deepEqual(ANSWER_SHEET_LIMITS, {
+    mcq: { min: 1, max: 30 },
     essay: { min: 1, max: 10 },
     trueFalse: { min: 1, max: 20 },
     matching: { min: 1, max: 20 },
   });
   assert.deepEqual(
-    normalizeAnswerSheetCounts({ essay: "3", trueFalse: "15", matching: "8" }, "ar"),
-    { essay: 3, trueFalse: 15, matching: 8 },
+    normalizeAnswerSheetCounts({ mcq: "20", essay: "3", trueFalse: "15", matching: "8" }, "ar"),
+    { mcq: 20, essay: 3, trueFalse: 15, matching: 8 },
   );
   assert.throws(
-    () => normalizeAnswerSheetCounts({ essay: "1.5", trueFalse: "20", matching: "10" }, "ar"),
+    () => normalizeAnswerSheetCounts({ mcq: "30", essay: "1.5", trueFalse: "20", matching: "10" }, "ar"),
     /السؤال المقالي/,
   );
   assert.throws(
-    () => normalizeAnswerSheetCounts({ essay: "1", trueFalse: "21", matching: "10" }, "ar"),
+    () => normalizeAnswerSheetCounts({ mcq: "30", essay: "1", trueFalse: "21", matching: "10" }, "ar"),
     /السؤال صح وخطأ/,
   );
   assert.throws(
-    () => normalizeAnswerSheetCounts({ essay: "1", trueFalse: "10", matching: "0" }, "en"),
+    () => normalizeAnswerSheetCounts({ mcq: "30", essay: "1", trueFalse: "10", matching: "0" }, "en"),
     /المزاوجة/,
   );
-  assert.equal(
-    answerSheetFileName("ar", { essay: 3, trueFalse: 15, matching: 8 }),
-    "ورقة إجابات الطلاب - عربي - مقالي 3 - صح وخطأ 15 - مزاوجة 8.docx",
+  assert.throws(
+    () => normalizeAnswerSheetCounts({ mcq: "31", essay: "1", trueFalse: "10", matching: "10" }, "en"),
+    /الاختيار من متعدد/,
   );
   assert.equal(
-    answerSheetFileName("en", { essay: 1, trueFalse: 10, matching: 10 }),
-    "ورقة إجابات الطلاب - إنجليزي - مقالي 1 - صح وخطأ 10 - مزاوجة 10.docx",
+    answerSheetFileName({ version: "ar", stageName: "أول متوسط", subject: "رياضيات" }),
+    "أوراق إجابات الطلاب - أول متوسط - رياضيات.pdf",
+  );
+  assert.equal(
+    answerSheetFileName({ version: "en", stageName: "ثاني متوسط", subject: "إنجليزي" }),
+    "أوراق إجابات الطلاب - ثاني متوسط - إنجليزي - النسخة الإنجليزية.pdf",
   );
 });

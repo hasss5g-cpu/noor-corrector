@@ -488,8 +488,8 @@
         <div class="answer-sheet-launcher">
           <div class="answer-sheet-launcher__copy">
             <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> أوراق إجابات الطلاب</p>
-            <h3>نموذج OMR جاهز للطباعة</h3>
-            <p>اختر النسخة وعدد الفقرات، وسيُنزّل نموذج Word مطابقًا للقالب المرفق بنفس الخطوط وأحجام الفقاعات.</p>
+            <h3>ورقة إجابة PDF باسم كل طالب</h3>
+            <p>اختر المرحلة والمادة وعدد الفقرات، وسيُنزّل ملف PDF فيه ورقة OMR مستقلة لكل طالب باسمه — بنفس القالب والخطوط وأحجام الفقاعات.</p>
           </div>
           <button class="btn btn--soft" id="answerSheetOpenBtn" type="button" aria-haspopup="dialog" aria-controls="answerSheetDialog">
             <svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg>
@@ -519,7 +519,26 @@
           <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
         </button>
       </div>
-      <p class="answer-dialog__lead">اختر نسخة النموذج وعدد الفقرات المطلوبة لكل سؤال. يُنزّل نموذج Word فارغ جاهز للطباعة.</p>
+      <p class="answer-dialog__lead">اختر المرحلة والمادة أولًا، ثم نسخة النموذج وعدد الفقرات. يُنزّل ملف PDF واحد بكل طلاب المرحلة المختارة، لكل طالب صفحة باسمه.</p>
+
+      <div class="observation-fields answer-target-fields">
+        <label class="field" for="answerSheetStage">
+          <span>المرحلة <small>مطلوب</small></span>
+          <select id="answerSheetStage" name="stage" required>
+            <option value="">اختر المرحلة…</option>
+          </select>
+        </label>
+        <label class="field" for="answerSheetSubject">
+          <span>المادة <small>مطلوب</small></span>
+          <select id="answerSheetSubject" name="subject" required>
+            <option value="">اختر المادة…</option>
+            <option value="رياضيات">رياضيات</option>
+            <option value="علوم">علوم</option>
+            <option value="لغة عربية">لغة عربية</option>
+            <option value="إنجليزي">إنجليزي</option>
+          </select>
+        </label>
+      </div>
 
       <fieldset class="answer-version">
         <legend>نسخة ورقة الإجابة</legend>
@@ -534,6 +553,10 @@
       </fieldset>
 
       <div class="observation-fields answer-counts">
+        <label class="field" for="answerMcqCount">
+          <span>عدد فقرات الاختيار من متعدد <small>1–30</small></span>
+          <input id="answerMcqCount" name="mcq" type="number" inputmode="numeric" min="1" max="30" step="1" value="30" required>
+        </label>
         <label class="field" for="answerEssayCount">
           <span>عدد فقرات السؤال المقالي <small>1–10</small></span>
           <input id="answerEssayCount" name="essay" type="number" inputmode="numeric" min="1" max="10" step="1" value="1" required>
@@ -548,14 +571,14 @@
         </label>
       </div>
 
-      <p class="answer-dialog__note">القيم الافتراضية مأخوذة من القالب، وتعديل الأعداد لا يغيّر حجم الخطوط أو الفقاعات.</p>
+      <p class="answer-dialog__note">تُولَّد ورقة مستقلة لكل طالب في جميع فصول المرحلة المختارة. القيم الافتراضية مأخوذة من القالب، وتعديل الأعداد لا يغيّر حجم الخطوط أو الفقاعات.</p>
       <p class="answer-dialog__error" id="answerSheetError" role="alert" hidden></p>
 
       <div class="answer-dialog__actions">
         <button class="btn btn--lime" id="answerSheetGenerateBtn" type="submit">
           <span class="btn__spinner" aria-hidden="true"></span>
           <svg class="icon btn__idle-icon" aria-hidden="true"><use href="#i-download"></use></svg>
-          <span id="answerSheetGenerateText">توليد ورقة الإجابة</span>
+          <span id="answerSheetGenerateText">توليد أوراق الإجابة</span>
         </button>
         <button class="btn btn--soft" id="answerSheetCancelBtn" type="button">إلغاء</button>
       </div>
@@ -569,7 +592,6 @@
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/exceljs.min.js"></script>
   <script src="./vendor/jspdf.umd.min.js"></script>
-  <script src="./vendor/jszip.min.js"></script>
   <script type="module" src="./assets/js/app.js"></script>
 </body>
 </html>
