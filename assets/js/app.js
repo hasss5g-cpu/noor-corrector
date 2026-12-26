@@ -30,6 +30,13 @@ import {
   createAnswerSheetPdf,
   normalizeAnswerSheetCounts,
 } from "./answer-sheets.js";
+import {
+  clearSavedWorkspace,
+  loadSavedWorkspaceFile,
+  readSavedSeatStart,
+  saveWorkspaceFile,
+  writeSavedSeatStart,
+} from "./browser-storage.js";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -166,6 +173,7 @@ const state = {
   reportBusy: false,
   reportAction: null,
   answerSheetBusy: false,
+  restoring: false,
 };
 
 let toastTimer = null;
@@ -326,7 +334,6 @@ function enterUploadAttempt() {
   state.analysis = null;
   state.generated = null;
   state.previewRows = [];
-  state.seatStart = DEFAULT_SEAT_START;
   state.reportBusy = false;
   state.reportAction = null;
 
@@ -341,10 +348,7 @@ function enterUploadAttempt() {
   els.generateAllStagesBtn.disabled = false;
   els.generateAllStagesText.textContent = "توليد قاعدة لكل المرحلة";
   els.previewSearch.value = "";
-  els.seatStartInput.value = String(DEFAULT_SEAT_START);
-  els.seatStartInput.removeAttribute("aria-invalid");
-  els.seatStartError.hidden = true;
-  els.seatStartError.textContent = "";
+  setSeatStartValue(DEFAULT_SEAT_START);
   els.previewBody.replaceChildren();
   hideErrorBox();
   hideBlockingBox();
@@ -357,6 +361,10 @@ function enterUploadAttempt() {
 function resetToEmpty({ focusDropzone = true } = {}) {
   enterUploadAttempt();
   els.fileInput.value = "";
+  void clearSavedWorkspace().catch((error) => {
+    console.warn("Could not clear the saved browser workspace:", error);
+    showToast("تعذّر مسح النسخة المحفوظة من المتصفح. حاول مرة أخرى.", 3800);
+  });
   setWorkspaceBusy(false);
   announce("تمت إزالة الملف. يمكنك رفع قاعدة إرشاد جديدة.");
   if (focusDropzone) els.dropzone.focus({ preventScroll: true });
@@ -577,6 +585,14 @@ function readSeatStart() {
   }
 }
 
+function setSeatStartValue(value) {
+  state.seatStart = value;
+  els.seatStartInput.value = String(value);
+  els.seatStartInput.removeAttribute("aria-invalid");
+  els.seatStartError.hidden = true;
+  els.seatStartError.textContent = "";
+}
+
 function filterPreview() {
   const query = nameMatchKey(els.previewSearch.value).trim().replace(/\s+/g, " ");
   const terms = query.split(" ").filter(Boolean);
@@ -702,7 +718,7 @@ function validateFile(file) {
 }
 
 async function loadDemoFile() {
-  if (state.reading || state.generating || state.demoLoading) return;
+  if (state.reading || state.generating || state.demoLoading || state.restoring) return;
   state.demoLoading = true;
   const originalLabel = els.loadDemoText.textContent;
   els.loadDemoBtn.disabled = true;
@@ -735,7 +751,7 @@ async function loadDemoFile() {
   }
 }
 
-async function handleFile(file) {
+async function handleFile(file, options = {}) {
   if (state.reportBusy) {
     showToast("انتظر حتى ينتهي تجهيز كشف الرصد ثم أعد المحاولة.", 3200);
     return;
@@ -766,8 +782,33 @@ async function handleFile(file) {
       size: file.size,
       lastModified: file.lastModified || null,
     };
+    if (options.restoredSeatStart !== undefined) {
+      try {
+        setSeatStartValue(normalizeSeatStart(options.restoredSeatStart));
+      } catch {
+        // Keep the default start if a stored preference is ever invalid.
+      }
+    }
     state.analysis = analysis;
     renderReview();
+
+    if (!options.fromRestore) {
+      const seatStartAtSave = state.seatStart;
+      try {
+        await saveWorkspaceFile({
+          name: state.file.name,
+          type: file.type,
+          lastModified: file.lastModified,
+          buffer,
+        });
+        if (state.seatStart === seatStartAtSave && seatStartAtSave !== null) {
+          writeSavedSeatStart(seatStartAtSave);
+        }
+      } catch (storageError) {
+        console.warn("Could not save the workbook in this browser:", storageError);
+        showToast("تعذّر الحفظ التلقائي في هذا المتصفح. قد تكون مساحة التخزين ممتلئة.", 4600);
+      }
+    }
 
     els.uploadView.hidden = true;
     els.reviewView.hidden = false;
@@ -799,6 +840,48 @@ async function handleFile(file) {
     state.reading = false;
     setDropLoading(false);
     setWorkspaceBusy(false);
+  }
+}
+
+async function restoreSavedWorkspaceFile() {
+  if (state.restoring || state.reading || state.generating || state.analysis) return;
+  state.restoring = true;
+  try {
+    const record = await loadSavedWorkspaceFile();
+    if (!record?.buffer) return;
+    if (state.reading || state.generating || state.analysis) return;
+
+    let file;
+    try {
+      file = new File([record.buffer], record.name || "قاعدة الإرشاد", {
+        type: record.type || "",
+        lastModified: Number.isFinite(record.lastModified) ? record.lastModified : Date.now(),
+      });
+    } catch (error) {
+      console.warn("Could not rebuild the saved workbook:", error);
+      await clearSavedWorkspace().catch(() => {});
+      return;
+    }
+
+    if (validateFile(file)) {
+      await clearSavedWorkspace().catch(() => {});
+      showToast("الملف المحفوظ في هذا المتصفح لم يعد صالحًا؛ أعد رفع الملف.", 4400);
+      return;
+    }
+
+    const savedSeatStart = readSavedSeatStart() ?? DEFAULT_SEAT_START;
+    await handleFile(file, { fromRestore: true, restoredSeatStart: savedSeatStart });
+    if (state.analysis) {
+      showToast("تم استرجاع آخر ملف محفوظ في هذا المتصفح.", 3800);
+      announce("تم استرجاع آخر ملف محفوظ في هذا المتصفح.");
+    } else {
+      await clearSavedWorkspace().catch(() => {});
+      showToast("تعذّر استرجاع الملف المحفوظ؛ أعد رفع الملف.", 4400);
+    }
+  } catch (error) {
+    console.warn("Could not restore the saved browser workspace:", error);
+  } finally {
+    state.restoring = false;
   }
 }
 
@@ -1883,16 +1966,17 @@ function boot() {
   els.errorRetryBtn.addEventListener("click", () => els.fileInput.click());
   els.loadDemoBtn.addEventListener("click", loadDemoFile);
   els.changeFileBtn.addEventListener("click", () => {
-    if (!state.generating && !state.reportBusy) els.fileInput.click();
+    if (!state.generating && !state.reportBusy && !state.reading) els.fileInput.click();
   });
   els.removeFileBtn.addEventListener("click", () => {
-    if (!state.generating && !state.reportBusy) resetToEmpty();
+    if (!state.generating && !state.reportBusy && !state.reading) resetToEmpty();
   });
 
   els.previewSearch.addEventListener("input", filterPreview);
   els.seatStartInput.addEventListener("input", () => {
-    readSeatStart();
+    const seatStart = readSeatStart();
     refreshPreviewSeatNumbers();
+    if (seatStart !== null) writeSavedSeatStart(seatStart);
   });
   els.generateBtn.addEventListener("click", generateCorrectionFile);
   els.generateAllStagesBtn.addEventListener("click", generateAllStagesFile);
@@ -1994,6 +2078,7 @@ function boot() {
   syncHeader();
 
   window.addEventListener("beforeunload", releaseObjectUrls);
+  void restoreSavedWorkspaceFile();
 
   // Preload the report fonts/logo so the first live preview is immediate.
   ensureObservationFonts().catch(() => {});
