@@ -35,7 +35,6 @@ const FONT_HEADER_VALUE = `400 16px ${BODY_FONT}`;
 const FONT_BUBBLE_FALLBACK = `600 10.5px "IBM Plex Sans Arabic", Tahoma, sans-serif`;
 const ANSWER_HEADER_URL = new URL("../img/answer-sheets/header-ar.png", import.meta.url).href;
 
-const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 const ARABIC_OPTIONS = ["أ", "ب", "ج", "د"];
 const ENGLISH_OPTIONS = ["A", "B", "C", "D"];
 const ARABIC_MATCH = ["أ", "ب", "ج", "د", "هـ", "و", "ز", "ح", "ط", "ي", "ك"];
@@ -206,14 +205,8 @@ async function prepareFonts() {
   if (document.fonts.ready) await document.fonts.ready;
 }
 
-function arabicNumber(value) {
-  return String(value)
-    .replace(/[0-9]/g, (digit) => ARABIC_DIGITS[Number(digit)])
-    .replace(/\./g, "٫");
-}
-
 function questionLabel(number) {
-  return `${arabicNumber(number)}-`;
+  return `${number}-`;
 }
 
 function setText(ctx, text, x, y, options = {}) {
@@ -485,7 +478,7 @@ function drawEssaySection(ctx, version, counts, top) {
 
     const labelCenter = pairTop + bubbleHeight + labelHeight / 2;
     bubbleColumns.forEach((column, scoreIndex) => {
-      setText(ctx, arabicNumber(SCORE_LABELS[scoreIndex]), centers[column], labelCenter, {
+      setText(ctx, SCORE_LABELS[scoreIndex], centers[column], labelCenter, {
         font: FONT_SCORE,
         direction,
       });
