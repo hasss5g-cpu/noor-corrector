@@ -41,6 +41,7 @@ import {
   ANSWER_SHEET_DEFAULTS,
   ANSWER_SHEET_LIMITS,
   answerSheetFileName,
+  code39Bits,
   normalizeAnswerSheetCounts,
 } from "../assets/js/answer-sheets.js";
 
@@ -751,4 +752,16 @@ test("answer-sheet defaults, count validation, and file names match both templat
     answerSheetFileName({ version: "en", stageName: "ثاني متوسط", subject: "إنجليزي" }),
     "أوراق إجابات الطلاب - ثاني متوسط - إنجليزي - النسخة الإنجليزية.pdf",
   );
+});
+
+test("Code 39 barcode bits include start/stop delimiters and preserve every digit", () => {
+  assert.equal(code39Bits("0"), "1000101110111010" + "101000111011101" + "0" + "1000101110111010");
+  const bits = code39Bits("0123456789");
+  assert.equal(bits.length, 16 + 10 * 16 + 16);
+  assert.ok(bits.startsWith("1000101110111010"));
+  assert.ok(bits.endsWith("1000101110111010"));
+  assert.match(bits, /^[01]+$/);
+  assert.equal(code39Bits("0000").length, 16 + 4 * 16 + 16);
+  assert.throws(() => code39Bits("12A"), /digits only/);
+  assert.throws(() => code39Bits(""), /digits only/);
 });

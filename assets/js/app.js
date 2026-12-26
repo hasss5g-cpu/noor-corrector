@@ -1958,6 +1958,11 @@ function openAnswerSheetDialog() {
     announce("ارفع ملف قاعدة الإرشاد أولًا لإعداد أوراق الإجابات.");
     return;
   }
+  if (!state.analysis.meta?.schoolName) {
+    showToast("لا يتوفر اسم المدرسة في الورقة الأولى؛ تعذّر تجهيز أوراق الإجابات.", 4600);
+    announce("لا يتوفر اسم المدرسة في الورقة الأولى.");
+    return;
+  }
   if (readSeatStart() === null) {
     refreshPreviewSeatNumbers();
     showToast(els.seatStartError.textContent, 4200);
@@ -1983,6 +1988,11 @@ async function handleAnswerSheetSubmit(event) {
   if (state.answerSheetBusy) return;
   if (!state.analysis?.canGenerate || !state.analysis.records?.length) {
     showAnswerSheetError("ارفع ملف قاعدة الإرشاد أولًا لإعداد أوراق الإجابات.");
+    return;
+  }
+  const schoolName = String(state.analysis.meta?.schoolName ?? "").replace(/\s+/gu, " ").trim();
+  if (!schoolName) {
+    showAnswerSheetError("اسم المدرسة غير موجود في الورقة الأولى؛ تعذّر تجهيز أوراق الإجابات.");
     return;
   }
   if (readSeatStart() === null) {
@@ -2064,6 +2074,7 @@ async function handleAnswerSheetSubmit(event) {
       students: answerStudents,
       stageName,
       subject,
+      schoolName,
       jsPDF: jsPDFClass,
       onProgress: (done, total) => {
         els.answerSheetGenerateText.textContent = `جارٍ تجهيز ${formatNumber(done)} من ${formatNumber(total)}…`;

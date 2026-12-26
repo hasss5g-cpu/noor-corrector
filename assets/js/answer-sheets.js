@@ -23,6 +23,7 @@ export const ANSWER_SHEET_LIMITS = Object.freeze({
 export const ANSWER_SHEET_RENDER_SCALE = 1.8;
 
 const PAGE = Object.freeze({ width: 794, height: 1123, headerHeight: 321.45, bottom: 1110 });
+const HEADER_SOURCE_SCALE = PAGE.width / 1722;
 const TWIP = 1 / 15; // one twentieth of a point, expressed in 96-dpi CSS pixels
 const PT = 4 / 3; // points → CSS pixels
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
@@ -32,6 +33,7 @@ const FONT_LABEL = `400 ${12 * PT}px ${BODY_FONT}`;
 const FONT_SCORE = `400 ${10 * PT}px ${BODY_FONT}`;
 const FONT_BUBBLE = `400 ${12 * PT}px ${BUBBLE_FONT}`;
 const FONT_HEADER_VALUE = `400 16px ${BODY_FONT}`;
+const FONT_STUDENT_ID = `400 ${22 * PT}px ${BODY_FONT}`;
 const FONT_BUBBLE_FALLBACK = `600 10.5px "IBM Plex Sans Arabic", Tahoma, sans-serif`;
 const ANSWER_HEADER_URL = new URL("../img/answer-sheets/header-ar.png", import.meta.url).href;
 
@@ -40,6 +42,30 @@ const ENGLISH_OPTIONS = ["A", "B", "C", "D"];
 const ARABIC_MATCH = ["أ", "ب", "ج", "د", "هـ", "و", "ز", "ح", "ط", "ي", "ك"];
 const ENGLISH_MATCH = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"];
 const SCORE_LABELS = ["20", "10", "9", "8", "7", "6", "5", "4", "3", "2", "1", "0.75", "0.50", "0.25", "0"];
+
+// Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
+// Each digit character is followed by a narrow (single-module) space.
+const CODE39_DIGIT_BITS = [
+  "101000111011101",
+  "111010001010111",
+  "101110001010111",
+  "111011100010101",
+  "101000111010111",
+  "111010001110101",
+  "101110001110101",
+  "101000101110111",
+  "111010001011101",
+  "101110001011101",
+];
+const CODE39_STAR_BITS = "1000101110111010";
+
+export function code39Bits(value) {
+  const digits = String(value ?? "").trim();
+  if (!/^\d+$/.test(digits)) throw new Error("Code 39 barcode supports digits only.");
+  let bits = CODE39_STAR_BITS;
+  for (const digit of digits) bits += CODE39_DIGIT_BITS[Number(digit)] + "0";
+  return bits + CODE39_STAR_BITS;
+}
 
 // Column widths in twips, in Word XML order. The tables in both supplied
 // templates are right-to-left, so column 0 is the right-most column on paper.
@@ -291,9 +317,144 @@ function drawHeaderValue(ctx, text, right, baseline, maxWidth, startSize, minSiz
   ctx.restore();
 }
 
-function drawStudentHeader(ctx, student, subject) {
+function clearHeaderRect(ctx, sourceX, sourceY, sourceWidth, sourceHeight) {
+  ctx.save();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(
+    sourceX * HEADER_SOURCE_SCALE,
+    sourceY * HEADER_SOURCE_SCALE,
+    sourceWidth * HEADER_SOURCE_SCALE,
+    sourceHeight * HEADER_SOURCE_SCALE,
+  );
+  ctx.restore();
+}
+
+function wrapCanvasWords(ctx, text, maxWidth) {
+  const lines = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(candidate).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function drawSchoolName(ctx, rawSchoolName) {
+  const schoolName = String(rawSchoolName ?? "").replace(/\s+/gu, " ").trim();
+  clearHeaderRect(ctx, 1382, 430, 252, 70);
+  if (!schoolName) return;
+
+  const centerX = 1508 * HEADER_SOURCE_SCALE;
+  const maxWidth = 111;
+  ctx.save();
+  ctx.direction = "rtl";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#000000";
+
+  ctx.font = `700 ${10 * PT}px ${BODY_FONT}`;
+  if (ctx.measureText(schoolName).width <= maxWidth) {
+    ctx.fillText(schoolName, centerX, 212.1);
+    ctx.restore();
+    return;
+  }
+
+  let chosen = null;
+  for (const size of [12, 11.5, 11, 10.5, 10, 9.5, 9]) {
+    ctx.font = `700 ${size}px ${BODY_FONT}`;
+    const lines = wrapCanvasWords(ctx, schoolName, maxWidth);
+    if (lines.length <= 2 && lines.every((line) => ctx.measureText(line).width <= maxWidth + 0.5)) {
+      chosen = { size, lines };
+      break;
+    }
+  }
+  if (!chosen) {
+    chosen = { size: 9, lines: wrapCanvasWords(ctx, schoolName, maxWidth).slice(0, 2) };
+  }
+
+  ctx.font = `700 ${chosen.size}px ${BODY_FONT}`;
+  if (chosen.lines.length === 1) {
+    ctx.fillText(chosen.lines[0], centerX, 212.1);
+    ctx.restore();
+    return;
+  }
+
+  const [firstLine, secondLine] = chosen.lines;
+  const ascent = Math.max(
+    ctx.measureText(firstLine).actualBoundingBoxAscent || chosen.size * 0.8,
+    ctx.measureText(secondLine).actualBoundingBoxAscent || chosen.size * 0.8,
+  );
+  const descent = Math.max(
+    ctx.measureText(firstLine).actualBoundingBoxDescent || chosen.size * 0.2,
+    ctx.measureText(secondLine).actualBoundingBoxDescent || chosen.size * 0.2,
+  );
+  const lineHeight = Math.max(chosen.size + 3.2, 14);
+  const minimumBaseline = 198.5 + ascent;
+  const maximumBaseline = 230.2 - lineHeight - descent;
+  const baseline = Math.min(
+    Math.max(212.1 - (lineHeight + descent - ascent) / 2, minimumBaseline),
+    maximumBaseline,
+  );
+  ctx.fillText(firstLine, centerX, baseline);
+  ctx.fillText(secondLine, centerX, baseline + lineHeight);
+  ctx.restore();
+}
+
+function drawStudentIdText(ctx, rawStudentId) {
+  const studentId = String(rawStudentId ?? "").replace(/\D/g, "");
+  clearHeaderRect(ctx, 300, 288, 450, 80);
+  if (!studentId) return;
+
+  ctx.save();
+  const size = fitTextSize(ctx, studentId, 195, 22 * PT, 14, BODY_FONT, 400);
+  ctx.font = `400 ${size}px ${BODY_FONT}`;
+  ctx.direction = "ltr";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#000000";
+  ctx.fillText(studentId, 522.5 * HEADER_SOURCE_SCALE, 346.6 * HEADER_SOURCE_SCALE);
+  ctx.restore();
+}
+
+function drawStudentBarcode(ctx, rawStudentId) {
+  const studentId = String(rawStudentId ?? "").replace(/\D/g, "");
+  clearHeaderRect(ctx, 130, 85, 770, 160);
+  if (!studentId) return;
+
+  const bits = code39Bits(studentId);
+  const maxWidth = 308;
+  const moduleWidth = Math.min(1.65, maxWidth / bits.length);
+  const left = 522.5 * HEADER_SOURCE_SCALE - (moduleWidth * bits.length) / 2;
+  const top = 117 * HEADER_SOURCE_SCALE;
+  const height = 84 * HEADER_SOURCE_SCALE;
+  ctx.save();
+  ctx.fillStyle = "#000000";
+  let index = 0;
+  while (index < bits.length) {
+    if (bits[index] !== "1") {
+      index += 1;
+      continue;
+    }
+    let end = index + 1;
+    while (end < bits.length && bits[end] === "1") end += 1;
+    ctx.fillRect(left + index * moduleWidth, top, (end - index) * moduleWidth + 0.02, height);
+    index = end;
+  }
+  ctx.restore();
+}
+
+function drawStudentHeader(ctx, student, subject, schoolName) {
   // Baselines and right-hand edges were measured from the Word-rendered
   // template header. The printed labels stay untouched; we only add values.
+  drawSchoolName(ctx, schoolName);
+  drawStudentIdText(ctx, student.studentId);
+  drawStudentBarcode(ctx, student.studentId);
   if (student.seatNumber !== undefined && student.seatNumber !== null) {
     drawHeaderValue(ctx, String(student.seatNumber), 325.1, 234.5, 184, 18.66, 13.3);
   }
@@ -523,7 +684,7 @@ function layoutStudentPages(version, counts) {
   return pages;
 }
 
-function drawAnswerSheetPage(canvas, headerImage, version, counts, layout, student, subject, scale) {
+function drawAnswerSheetPage(canvas, headerImage, version, counts, layout, student, subject, schoolName, scale) {
   const width = Math.round(PAGE.width * scale);
   const height = Math.round(PAGE.height * scale);
   if (canvas.width !== width) canvas.width = width;
@@ -536,7 +697,7 @@ function drawAnswerSheetPage(canvas, headerImage, version, counts, layout, stude
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(headerImage, 0, 0, PAGE.width, PAGE.headerHeight);
-  drawStudentHeader(ctx, student, subject);
+  drawStudentHeader(ctx, student, subject, schoolName);
   for (const item of layout) item.section.draw(ctx, item.y);
 }
 
@@ -551,6 +712,7 @@ function drawAnswerSheetPage(canvas, headerImage, version, counts, layout, stude
  * @param {Array<{name:string,classLabel:string}>} options.students
  * @param {string} options.stageName
  * @param {string} options.subject
+ * @param {string} options.schoolName
  * @param {typeof import("../vendor/jspdf.umd.min.js").jsPDF} options.jsPDF
  * @param {(done:number,total:number)=>void} [options.onProgress]
  */
@@ -562,6 +724,8 @@ export async function createAnswerSheetPdf(options) {
   if (!students.length) throw new Error("لا يوجد طلاب في المرحلة المختارة.");
   if (!options.jsPDF) throw new Error("jsPDF is not available");
   if (!options.subject) throw new Error("اختر المادة أولًا.");
+  const schoolName = String(options.schoolName ?? "").replace(/\s+/gu, " ").trim();
+  if (!schoolName) throw new Error("اسم المدرسة غير موجود في الورقة الأولى.");
 
   await prepareFonts();
   const headerImage = await getHeaderImage();
@@ -574,7 +738,7 @@ export async function createAnswerSheetPdf(options) {
   });
   pdf.setProperties({
     title: `أوراق إجابات الطلاب - ${options.stageName} - ${options.subject}`,
-    subject: `أوراق إجابات OMR لطلاب ${options.stageName} - ${options.subject}`,
+    subject: `أوراق إجابات OMR لطلاب ${options.stageName} - ${options.subject} — ${schoolName}`,
     author: "مساند ريمارك omr",
     creator: "مساند ريمارك omr — مولّد أوراق إجابات الطلاب",
     keywords: "OMR, ريمارك, أوراق إجابات, مساند ريمارك omr",
@@ -590,7 +754,7 @@ export async function createAnswerSheetPdf(options) {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const student = students[studentIndex];
     for (const layout of pages) {
-      drawAnswerSheetPage(canvas, headerImage, version, counts, layout, student, options.subject, scale);
+      drawAnswerSheetPage(canvas, headerImage, version, counts, layout, student, options.subject, schoolName, scale);
       const imageData = canvas.toDataURL(imageType, quality);
       const format = imageType === "image/png" ? "PNG" : "JPEG";
       if (pageIndex === 0) pdf.addImage(imageData, format, 0, 0, 210, 297, undefined, "FAST");
