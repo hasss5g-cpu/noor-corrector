@@ -1926,6 +1926,53 @@ button:focus-visible {
   margin-top: 14px;
 }
 
+.stage-downloads {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed #d7e5dc;
+}
+
+.stage-downloads[hidden] {
+  display: none;
+}
+
+.stage-downloads__label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.7;
+}
+
+.stage-downloads__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stage-download-btn {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0.28rem 0.55rem;
+  border-color: #dbe7df;
+  font-size: 10.5px;
+  gap: 4px;
+}
+
+.stage-download-btn .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.stage-download-btn .btn__spinner {
+  width: 14px;
+  height: 14px;
+  border-width: 1.5px;
+}
+
 .stage-bar__top {
   display: flex;
   align-items: baseline;

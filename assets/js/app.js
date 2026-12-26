@@ -10,6 +10,7 @@ import {
   analyzeWorkbook,
   buildAllStagesWorkbook,
   buildCorrectionWorkbook,
+  buildStageWorkbook,
   hijriYearFor,
   nameMatchKey,
   observationFileName,
@@ -17,6 +18,7 @@ import {
   normalizeSeatMode,
   normalizeSeatStart,
   seatNumberSequence,
+  stageOutputFileName,
 } from "./engine.js";
 import {
   createObservationPdf,
@@ -86,6 +88,8 @@ const els = {
   statStages: $("#statStages"),
   statWarnings: $("#statWarnings"),
   distributionBars: $("#distributionBars"),
+  stageDownloads: $("#stageDownloads"),
+  stageDownloadButtons: $("#stageDownloadButtons"),
   warningsCard: $("#warningsCard"),
   warningsDetails: $("#warningsDetails"),
   warningCount: $("#warningCount"),
@@ -525,6 +529,46 @@ function renderDistribution(analysis) {
   }
 }
 
+function renderStageDownloads(analysis) {
+  els.stageDownloadButtons.replaceChildren();
+  const stages = analysis.stats.stageDistribution || [];
+  if (!stages.length) {
+    els.stageDownloads.hidden = true;
+    return;
+  }
+
+  els.stageDownloads.hidden = false;
+  for (const stage of stages) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn--soft btn--small stage-download-btn";
+    button.dataset.stage = stage.name;
+    button.title = `تنزيل قاعدة Excel لطلاب ${stage.name}`;
+    button.disabled = !analysis.canGenerate;
+
+    const spinner = document.createElement("span");
+    spinner.className = "btn__spinner";
+    spinner.setAttribute("aria-hidden", "true");
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("class", "icon btn__idle-icon");
+    icon.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#i-download");
+    icon.append(use);
+    const text = document.createElement("span");
+    text.textContent = `توليد ${stage.name}`;
+    button.append(spinner, icon, text);
+    button.addEventListener("click", () => handleStageDownload(stage.name, button));
+    els.stageDownloadButtons.append(button);
+  }
+}
+
+function setStageDownloadButtonsDisabled(disabled) {
+  for (const button of els.stageDownloadButtons.querySelectorAll(".stage-download-btn")) {
+    button.disabled = disabled || !state.analysis?.canGenerate;
+  }
+}
+
 function renderPreviewRows(records) {
   const fragment = document.createDocumentFragment();
   state.previewRows = [];
@@ -683,6 +727,7 @@ function renderReview() {
   els.statWarningsHint.textContent = stats.warningCount > 0 ? "لا تؤثر على التوليد" : "لا توجد ملاحظات";
 
   renderDistribution(analysis);
+  renderStageDownloads(analysis);
   renderWarnings(analysis);
   renderBlockingIssues(analysis);
   renderPreviewRows(analysis.records);
@@ -692,7 +737,7 @@ function renderReview() {
   )} مراحل`;
   els.generateTitle.textContent = analysis.canGenerate ? "القاعدة جاهزة للانطلاق." : "القاعدة ليست جاهزة بعد.";
   els.generateDescription.textContent = analysis.canGenerate
-    ? "ملف Excel بأربعة أعمدة (منها رقم الجلوس)؛ يمكنك توليد ملف واحد، أو 3 شيتات للصف الأول والثاني والثالث."
+    ? "ملف Excel بأربعة أعمدة (منها رقم الجلوس)؛ يمكنك توليد ملف واحد، أو 3 شيتات، أو ملف مستقل لكل مرحلة من بطاقة توزيع الطلاب."
     : "أصلح الملاحظات المانعة أعلاه ثم ارفع الملف مرة أخرى. لم نحذف أي صف من بياناتك.";
   els.generateNote.textContent = analysis.canGenerate
     ? "الأول: ملف واحد بمعاينة. الثاني: 3 شيتات للصفوف الثلاثة."
@@ -1102,6 +1147,62 @@ function renderResult(analysis, generated) {
   els.resultBox.focus({ preventScroll: true });
 }
 
+async function handleStageDownload(stageName, button) {
+  if (state.generating || state.reading || !state.analysis?.canGenerate) return;
+  const seatStart = readSeatStart();
+  if (seatStart === null) {
+    refreshPreviewSeatNumbers();
+    showToast(els.seatStartError.textContent, 4200);
+    els.seatStartInput.focus();
+    return;
+  }
+  const seatMode = readSeatMode();
+  const analysis = state.analysis;
+  const count = analysis.records.filter((record) => record.stageName === stageName).length;
+  if (!count) {
+    showToast("لا يوجد طلاب في هذه المرحلة.", 3500);
+    return;
+  }
+
+  state.generating = true;
+  setWorkspaceBusy(true);
+  els.generateBtn.disabled = true;
+  els.generateAllStagesBtn.disabled = true;
+  setStageDownloadButtonsDisabled(true);
+  button.classList.add("is-busy");
+  const label = button.querySelector("span:last-child");
+  label.textContent = "جارٍ التوليد…";
+  announce(`جارٍ توليد قاعدة ${stageName}.`);
+  await nextPaint();
+
+  try {
+    const bytes = await buildStageWorkbook(analysis.records, window.ExcelJS, stageName, {
+      seatStart,
+      seatMode,
+    });
+    const blob = new Blob([bytes], { type: XLSX_MIME });
+    const url = URL.createObjectURL(blob);
+    state.objectUrls.add(url);
+    const fileName = stageOutputFileName(stageName);
+    triggerDownload(url, fileName);
+    setStepper("done");
+    showToast(`تم توليد قاعدة ${stageName} (${studentCountPhrase(count)}) وبدأ تنزيلها.`, 4300);
+    announce(`تم توليد ${fileName} وتنزيله.`);
+  } catch (error) {
+    console.error("Could not build the stage correction workbook:", error);
+    showToast(`تعذّر توليد قاعدة ${stageName}. حاول مرة أخرى.`, 4200);
+    announce(`تعذّر توليد قاعدة ${stageName}.`);
+  } finally {
+    state.generating = false;
+    setWorkspaceBusy(false);
+    els.generateBtn.disabled = !analysis.canGenerate;
+    els.generateAllStagesBtn.disabled = !analysis.canGenerate;
+    setStageDownloadButtonsDisabled(false);
+    button.classList.remove("is-busy");
+    label.textContent = `توليد ${stageName}`;
+  }
+}
+
 async function generateAllStagesFile() {
   if (state.generating || state.reading || !state.analysis?.canGenerate) return;
   const seatStart = readSeatStart();
@@ -1120,6 +1221,7 @@ async function generateAllStagesFile() {
   els.generateCard.classList.remove("is-busy");
   els.generateBtn.disabled = true;
   els.generateAllStagesBtn.disabled = true;
+  setStageDownloadButtonsDisabled(true);
   els.generateAllStagesBtn.classList.add("is-busy");
   els.generateAllStagesText.textContent = "جارٍ تجهيز 3 شيتات…";
   els.resultBox.hidden = true;
@@ -1154,6 +1256,7 @@ async function generateAllStagesFile() {
     els.generateAllStagesBtn.classList.remove("is-busy");
     els.generateAllStagesBtn.disabled = !analysis.canGenerate;
     els.generateBtn.disabled = !analysis.canGenerate;
+    setStageDownloadButtonsDisabled(false);
     els.generateCard.classList.remove("is-busy");
     els.generateAllStagesText.textContent = "توليد قاعدة لكل المرحلة";
     els.generateBtnText.textContent = state.generated ? "إعادة توليد الملف" : "توليد القاعدة وتنزيلها";
@@ -1189,6 +1292,7 @@ async function generateCorrectionFile() {
   els.generateCard.classList.add("is-busy");
   els.generateBtn.disabled = true;
   els.generateAllStagesBtn.disabled = true;
+  setStageDownloadButtonsDisabled(true);
   els.generateBtnText.textContent = "جارٍ تجهيز الملف…";
   els.resultBox.hidden = true;
   setWorkspaceBusy(true);
@@ -1267,6 +1371,7 @@ async function generateCorrectionFile() {
     els.generateCard.classList.remove("is-busy");
     els.generateBtn.disabled = !analysis.canGenerate;
     els.generateAllStagesBtn.disabled = !analysis.canGenerate;
+    setStageDownloadButtonsDisabled(false);
     els.generateAllStagesBtn.classList.remove("is-busy");
     els.generateBtnText.textContent = succeeded ? "إعادة توليد الملف" : "توليد القاعدة وتنزيلها";
     els.generateAllStagesText.textContent = "توليد قاعدة لكل المرحلة";

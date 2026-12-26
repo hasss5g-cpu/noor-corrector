@@ -802,7 +802,7 @@ function applyThinBorder(cell, color = "FFDCE7E1") {
  *
  * @param {ReturnType<typeof parseGuidanceRows>["records"]} records
  * @param {typeof import("exceljs")} ExcelJS
- * @param {{ now?: Date, seatStart?: number, seatMode?: string }} [options]
+ * @param {{ now?: Date, seatStart?: number, seatMode?: string, seatNumbers?: number[] }} [options]
  * @returns {Promise<Uint8Array>}
  */
 export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
@@ -816,7 +816,10 @@ export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
   const now = options.now instanceof Date ? options.now : new Date();
   const seatStart = normalizeSeatStart(options.seatStart ?? DEFAULT_SEAT_START);
   const seatMode = normalizeSeatMode(options.seatMode ?? DEFAULT_SEAT_MODE);
-  const seatNumbers = seatNumberSequence(records, seatStart, seatMode);
+  const seatNumbers = Array.isArray(options.seatNumbers)
+    ? options.seatNumbers
+    : seatNumberSequence(records, seatStart, seatMode);
+  if (seatNumbers.length !== records.length) throw new Error("Seat number count does not match records");
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "مساند ريمارك omr — مولّد قاعدة التصحيح الآلي";
   workbook.lastModifiedBy = "مساند ريمارك omr";
@@ -931,6 +934,35 @@ export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
 
   const buffer = await workbook.xlsx.writeBuffer();
   return buffer instanceof Uint8Array ? new Uint8Array(buffer) : new Uint8Array(buffer);
+}
+
+export function stageOutputFileName(stageName) {
+  return `قاعدة التصحيح الآلي - ${stageName}.xlsx`;
+}
+
+/**
+ * Build a single-sheet correction workbook for one stage only, keeping the
+ * same seat numbers the students have in the current full-school numbering.
+ */
+export async function buildStageWorkbook(records, ExcelJS, stageName, options = {}) {
+  if (!Array.isArray(records) || !records.length) throw new Error("No records to export");
+  const stageRecords = [];
+  const stageIndexes = [];
+  records.forEach((record, index) => {
+    if (record.stageName === stageName) {
+      stageRecords.push(record);
+      stageIndexes.push(index);
+    }
+  });
+  if (!stageRecords.length) throw new Error("No records in the selected stage");
+
+  const allSeatNumbers = seatNumberSequence(
+    records,
+    options.seatStart ?? DEFAULT_SEAT_START,
+    options.seatMode ?? DEFAULT_SEAT_MODE,
+  );
+  const seatNumbers = stageIndexes.map((index) => allSeatNumbers[index]);
+  return buildCorrectionWorkbook(stageRecords, ExcelJS, { ...options, seatNumbers });
 }
 
 const STAGE_SHEET_TINTS = {

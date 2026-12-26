@@ -14,6 +14,7 @@ import {
   analyzeWorkbook,
   buildAllStagesWorkbook,
   buildCorrectionWorkbook,
+  buildStageWorkbook,
   cleanClassNumber,
   cleanStudentId,
   cleanStudentName,
@@ -26,6 +27,7 @@ import {
   normalizeSeatMode,
   normalizeSeatStart,
   seatNumberSequence,
+  stageOutputFileName,
   stageNameFromCode,
   toLatinDigits,
 } from "../assets/js/engine.js";
@@ -458,6 +460,44 @@ test("per-stage seat numbering restarts at the chosen start in both workbook bui
   assert.deepEqual([first.getRow(2).getCell(4).value, first.getRow(3).getCell(4).value], [10, 11]);
   assert.deepEqual([second.getRow(2).getCell(4).value, second.getRow(3).getCell(4).value], [10, 11]);
   assert.equal(third.getRow(2).getCell(4).value, 10);
+});
+
+test("buildStageWorkbook exports one filtered sheet and keeps the full-school seat numbers", async () => {
+  const records = [
+    { studentId: "1000000001", name: "نورة محمد علي الشهري", classLabel: "أول متوسط - 1", stageName: "أول متوسط" },
+    { studentId: "1000000002", name: "ليان أحمد سعد القحطاني", classLabel: "ثاني متوسط - 2", stageName: "ثاني متوسط" },
+    { studentId: "1000000003", name: "شروق عبدالله عثمان", classLabel: "أول متوسط - 2", stageName: "أول متوسط" },
+    { studentId: "1000000004", name: "سارة محمد أحمد الزهراني", classLabel: "ثالث متوسط - 1", stageName: "ثالث متوسط" },
+  ];
+  const now = new Date("2026-01-01T00:00:00Z");
+  const bytes = await buildStageWorkbook(records, ExcelJS, "أول متوسط", {
+    now,
+    seatStart: 101,
+    seatMode: "continuous",
+  });
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(Buffer.from(bytes));
+  assert.equal(workbook.worksheets.length, 1);
+  const sheet = workbook.worksheets[0];
+  assert.equal(sheet.rowCount, 3);
+  assert.equal(String(sheet.autoFilter), "A1:D3");
+  assert.deepEqual([sheet.getRow(2).getCell(1).value, sheet.getRow(3).getCell(1).value], ["1000000001", "1000000003"]);
+  assert.deepEqual([sheet.getRow(2).getCell(4).value, sheet.getRow(3).getCell(4).value], [101, 103]);
+  assert.deepEqual(sheet.getRow(1).values.slice(1), OUTPUT_HEADERS);
+  assert.equal(stageOutputFileName("أول متوسط"), "قاعدة التصحيح الآلي - أول متوسط.xlsx");
+
+  const perStageBytes = await buildStageWorkbook(records, ExcelJS, "أول متوسط", {
+    now,
+    seatStart: 101,
+    seatMode: "perStage",
+  });
+  const perStage = new ExcelJS.Workbook();
+  await perStage.xlsx.load(Buffer.from(perStageBytes));
+  assert.deepEqual(
+    [perStage.worksheets[0].getRow(2).getCell(4).value, perStage.worksheets[0].getRow(3).getCell(4).value],
+    [101, 102],
+  );
+  await assert.rejects(buildStageWorkbook(records, ExcelJS, "غير موجود", { now }), /No records in the selected stage/);
 });
 
 test("output filename is the Arabic base name requested by the user", () => {
