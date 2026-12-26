@@ -1,4 +1,6 @@
 import {
+  DEFAULT_SEAT_START,
+  MAX_SEAT_START,
   OUTPUT_ALL_STAGES_FILENAME,
   OUTPUT_FILENAME,
   STAGE_ORDER,
@@ -11,6 +13,8 @@ import {
   nameMatchKey,
   observationFileName,
   observationGroupsFor,
+  normalizeSeatStart,
+  seatNumberSequence,
 } from "./engine.js";
 import {
   createObservationPdf,
@@ -79,6 +83,8 @@ const els = {
   previewBody: $("#previewBody"),
   previewTable: $(".preview-table"),
   previewSearch: $("#previewSearch"),
+  seatStartInput: $("#seatStartInput"),
+  seatStartError: $("#seatStartError"),
   previewCount: $("#previewCount"),
   noResults: $("#noResults"),
   generateSummary: $("#generateSummary"),
@@ -152,6 +158,7 @@ const state = {
   analysis: null,
   generated: null,
   previewRows: [],
+  seatStart: 1,
   objectUrls: new Set(),
   dragDepth: 0,
   reportLogo: null,
@@ -319,6 +326,7 @@ function enterUploadAttempt() {
   state.analysis = null;
   state.generated = null;
   state.previewRows = [];
+  state.seatStart = DEFAULT_SEAT_START;
   state.reportBusy = false;
   state.reportAction = null;
 
@@ -333,6 +341,10 @@ function enterUploadAttempt() {
   els.generateAllStagesBtn.disabled = false;
   els.generateAllStagesText.textContent = "توليد قاعدة لكل المرحلة";
   els.previewSearch.value = "";
+  els.seatStartInput.value = String(DEFAULT_SEAT_START);
+  els.seatStartInput.removeAttribute("aria-invalid");
+  els.seatStartError.hidden = true;
+  els.seatStartError.textContent = "";
   els.previewBody.replaceChildren();
   hideErrorBox();
   hideBlockingBox();
@@ -495,8 +507,11 @@ function renderDistribution(analysis) {
 function renderPreviewRows(records) {
   const fragment = document.createDocumentFragment();
   state.previewRows = [];
+  const seatNumbers = state.seatStart === null ? [] : seatNumberSequence(records, state.seatStart);
 
-  for (const record of records) {
+  for (let index = 0; index < records.length; index += 1) {
+    const record = records[index];
+    const seatNumber = seatNumbers[index] ?? null;
     const tr = document.createElement("tr");
     const idCell = document.createElement("td");
     idCell.textContent = record.studentId;
@@ -512,10 +527,15 @@ function renderPreviewRows(records) {
     pill.textContent = record.classLabel;
     classCell.append(pill);
 
-    tr.append(idCell, nameCell, classCell);
-    const searchIndex = nameMatchKey(`${record.studentId} ${record.name} ${record.classLabel}`);
+    const seatCell = document.createElement("td");
+    seatCell.textContent = seatNumber === null ? "—" : String(seatNumber);
+
+    tr.append(idCell, nameCell, classCell, seatCell);
+    const searchIndex = nameMatchKey(
+      `${record.studentId} ${record.name} ${record.classLabel}${seatNumber === null ? "" : ` ${seatNumber}`}`,
+    );
     tr.dataset.search = searchIndex;
-    state.previewRows.push({ element: tr, searchIndex });
+    state.previewRows.push({ element: tr, searchIndex, seatCell, record });
     fragment.append(tr);
   }
 
@@ -525,6 +545,36 @@ function renderPreviewRows(records) {
   els.noResults.hidden = records.length !== 0;
   els.previewCount.textContent = `عرض ${formatNumber(records.length)} من ${formatNumber(records.length)}`;
   els.previewTable.querySelector("caption").textContent = `معاينة ${formatNumber(records.length)} طالب بعد التحويل`;
+}
+
+function refreshPreviewSeatNumbers() {
+  if (!state.analysis) return;
+  const numbers = state.seatStart === null ? null : seatNumberSequence(state.analysis.records, state.seatStart);
+  state.previewRows.forEach((row, index) => {
+    const seatNumber = numbers ? numbers[index] : null;
+    row.seatCell.textContent = seatNumber === null ? "—" : String(seatNumber);
+    row.searchIndex = nameMatchKey(
+      `${row.record.studentId} ${row.record.name} ${row.record.classLabel}${seatNumber === null ? "" : ` ${seatNumber}`}`,
+    );
+  });
+  if (els.previewSearch.value.trim()) filterPreview();
+}
+
+function readSeatStart() {
+  try {
+    const value = normalizeSeatStart(els.seatStartInput.value);
+    state.seatStart = value;
+    els.seatStartInput.removeAttribute("aria-invalid");
+    els.seatStartError.hidden = true;
+    els.seatStartError.textContent = "";
+    return value;
+  } catch (error) {
+    state.seatStart = null;
+    els.seatStartInput.setAttribute("aria-invalid", "true");
+    els.seatStartError.textContent = error.message;
+    els.seatStartError.hidden = false;
+    return null;
+  }
 }
 
 function filterPreview() {
@@ -596,7 +646,7 @@ function renderReview() {
   )} مراحل`;
   els.generateTitle.textContent = analysis.canGenerate ? "القاعدة جاهزة للانطلاق." : "القاعدة ليست جاهزة بعد.";
   els.generateDescription.textContent = analysis.canGenerate
-    ? "ملف Excel بثلاثة أعمدة؛ يمكنك توليد ملف واحد، أو 3 شيتات للصف الأول والثاني والثالث."
+    ? "ملف Excel بأربعة أعمدة (منها رقم الجلوس)؛ يمكنك توليد ملف واحد، أو 3 شيتات للصف الأول والثاني والثالث."
     : "أصلح الملاحظات المانعة أعلاه ثم ارفع الملف مرة أخرى. لم نحذف أي صف من بياناتك.";
   els.generateNote.textContent = analysis.canGenerate
     ? "الأول: ملف واحد بمعاينة. الثاني: 3 شيتات للصفوف الثلاثة."
@@ -786,7 +836,8 @@ function writePreviewPlaceholder(previewWindow) {
   }
 }
 
-function buildPreviewDocument(analysis, generatedAt, excelUrl) {
+function buildPreviewDocument(analysis, generatedAt, excelUrl, seatStart = DEFAULT_SEAT_START) {
+  const seatNumbers = seatNumberSequence(analysis.records, seatStart);
   const previewStyles = new URL("./assets/css/preview.css", window.location.href).href;
   const logoSvg = [
     '<svg viewBox="0 0 48 48" role="img" aria-hidden="true">',
@@ -810,12 +861,13 @@ function buildPreviewDocument(analysis, generatedAt, excelUrl) {
     stageName === STAGE_ORDER[1] ? "class-pill class-pill--second" : stageName === STAGE_ORDER[2] ? "class-pill class-pill--third" : "class-pill";
 
   const rowsHtml = analysis.records
-    .map((record) => {
+    .map((record, index) => {
       return [
         "<tr>",
         `<td>${escapeHtml(record.studentId)}</td>`,
         `<td>${escapeHtml(record.name)}</td>`,
         `<td><span class="${stageClass(record.stageName)}">${escapeHtml(record.classLabel)}</span></td>`,
+        `<td>${seatNumbers[index]}</td>`,
         "</tr>",
       ].join("");
     })
@@ -876,7 +928,7 @@ function buildPreviewDocument(analysis, generatedAt, excelUrl) {
     "</div>",
     "</section>",
     '<section class="preview-cols" aria-label="ترتيب الأعمدة">',
-    '<div class="preview-cols__order"><strong>ترتيب الأعمدة من اليمين:</strong><span class="preview-col-chip">رقم الطالب</span><span aria-hidden="true">←</span><span class="preview-col-chip">الاسم</span><span aria-hidden="true">←</span><span class="preview-col-chip">الصف</span></div>',
+    '<div class="preview-cols__order"><strong>ترتيب الأعمدة من اليمين:</strong><span class="preview-col-chip">رقم الطالب</span><span aria-hidden="true">←</span><span class="preview-col-chip">الاسم</span><span aria-hidden="true">←</span><span class="preview-col-chip">الصف</span><span aria-hidden="true">←</span><span class="preview-col-chip">رقم الجلوس</span></div>',
     `<span class="preview-cols__file">${lockIcon} ${escapeHtml(OUTPUT_FILENAME)} · ${escapeHtml(
       formatDateTimeLong(generatedAt),
     )}</span>`,
@@ -884,13 +936,13 @@ function buildPreviewDocument(analysis, generatedAt, excelUrl) {
     warningNote,
     '<section class="preview-card" aria-labelledby="previewListTitle">',
     '<div class="preview-card__head">',
-    '<div><h2 id="previewListTitle">قائمة الطلاب بعد التحويل</h2><p>مرتبة كما وردت في ملف نور، مع الأعمدة الثلاثة النهائية فقط.</p></div>',
+    '<div><h2 id="previewListTitle">قائمة الطلاب بعد التحويل</h2><p>مرتبة كما وردت في ملف نور، مع الأعمدة الأربعة النهائية فقط.</p></div>',
     `<div class="preview-stage-chips">${stageChips}</div>`,
     "</div>",
     '<div class="preview-table-wrap">',
     '<table class="preview-table">',
     `<caption class="sr-only">قاعدة التصحيح الآلي — ${formatNumber(analysis.records.length)} سجل طالب</caption>`,
-    "<thead><tr><th scope=\"col\">رقم الطالب</th><th scope=\"col\">الاسم</th><th scope=\"col\">الصف</th></tr></thead>",
+    "<thead><tr><th scope=\"col\">رقم الطالب</th><th scope=\"col\">الاسم</th><th scope=\"col\">الصف</th><th scope=\"col\">رقم الجلوس</th></tr></thead>",
     `<tbody>${rowsHtml}</tbody>`,
     "</table>",
     "</div>",
@@ -909,7 +961,7 @@ function renderResult(analysis, generated) {
   const total = analysis.records.length;
   els.resultMeta.textContent = `${OUTPUT_FILENAME} · ${formatBytes(generated.blob.size)} · ${formatNumber(
     total,
-  )} سجلًا · ${formatGeneratedTime(generated.generatedAt)}${
+  )} سجلًا · رقم الجلوس من ${formatNumber(generated.seatStart ?? DEFAULT_SEAT_START)} · ${formatGeneratedTime(generated.generatedAt)}${
     generated.previewBlocked ? " · استخدم زر «فتح المعاينة»" : ""
   }`;
   els.resultBox.hidden = false;
@@ -918,6 +970,13 @@ function renderResult(analysis, generated) {
 
 async function generateAllStagesFile() {
   if (state.generating || state.reading || !state.analysis?.canGenerate) return;
+  const seatStart = readSeatStart();
+  if (seatStart === null) {
+    refreshPreviewSeatNumbers();
+    showToast(els.seatStartError.textContent, 4200);
+    els.seatStartInput.focus();
+    return;
+  }
 
   state.generating = true;
   const analysis = state.analysis;
@@ -935,7 +994,7 @@ async function generateAllStagesFile() {
 
   let succeeded = false;
   try {
-    const bytes = await buildAllStagesWorkbook(analysis.records, window.ExcelJS);
+    const bytes = await buildAllStagesWorkbook(analysis.records, window.ExcelJS, { seatStart });
     const blob = new Blob([bytes], { type: XLSX_MIME });
     const url = URL.createObjectURL(blob);
     state.objectUrls.add(url);
@@ -969,6 +1028,13 @@ async function generateAllStagesFile() {
 
 async function generateCorrectionFile() {
   if (state.generating || state.reading || !state.analysis?.canGenerate) return;
+  const seatStart = readSeatStart();
+  if (seatStart === null) {
+    refreshPreviewSeatNumbers();
+    showToast(els.seatStartError.textContent, 4200);
+    els.seatStartInput.focus();
+    return;
+  }
 
   state.generating = true;
   const analysis = state.analysis;
@@ -996,13 +1062,13 @@ async function generateCorrectionFile() {
 
   let succeeded = false;
   try {
-    const bytes = await buildCorrectionWorkbook(analysis.records, window.ExcelJS);
+    const bytes = await buildCorrectionWorkbook(analysis.records, window.ExcelJS, { seatStart });
     const blob = new Blob([bytes], { type: XLSX_MIME });
     const generatedAt = new Date();
 
     const excelUrl = URL.createObjectURL(blob);
     state.objectUrls.add(excelUrl);
-    const previewHtml = buildPreviewDocument(analysis, generatedAt, excelUrl);
+    const previewHtml = buildPreviewDocument(analysis, generatedAt, excelUrl, seatStart);
     const previewUrl = URL.createObjectURL(new Blob([previewHtml], { type: "text/html;charset=utf-8" }));
     state.objectUrls.add(previewUrl);
 
@@ -1011,6 +1077,7 @@ async function generateCorrectionFile() {
       excelUrl,
       previewUrl,
       generatedAt,
+      seatStart,
       fileName: OUTPUT_FILENAME,
       previewBlocked: !previewWindow || previewWindow.closed,
     };
@@ -1649,6 +1716,12 @@ function openAnswerSheetDialog() {
     announce("ارفع ملف قاعدة الإرشاد أولًا لإعداد أوراق الإجابات.");
     return;
   }
+  if (readSeatStart() === null) {
+    refreshPreviewSeatNumbers();
+    showToast(els.seatStartError.textContent, 4200);
+    els.seatStartInput.focus();
+    return;
+  }
   populateAnswerSheetTargets();
   clearAnswerSheetError();
   if (!els.answerSheetDialog.open) els.answerSheetDialog.showModal();
@@ -1668,6 +1741,10 @@ async function handleAnswerSheetSubmit(event) {
   if (state.answerSheetBusy) return;
   if (!state.analysis?.canGenerate || !state.analysis.records?.length) {
     showAnswerSheetError("ارفع ملف قاعدة الإرشاد أولًا لإعداد أوراق الإجابات.");
+    return;
+  }
+  if (readSeatStart() === null) {
+    showAnswerSheetError(els.seatStartError.textContent || "صحّح بداية رقم الجلوس أولًا.");
     return;
   }
 
@@ -1706,6 +1783,11 @@ async function handleAnswerSheetSubmit(event) {
     showAnswerSheetError("لا يوجد طلاب في المرحلة المختارة.");
     return;
   }
+  const seatNumbers = seatNumberSequence(state.analysis.records, state.seatStart);
+  const answerStudents = students.map((student, index) => ({
+    ...student,
+    seatNumber: seatNumbers[state.analysis.records.indexOf(student)],
+  }));
   const jsPDFClass = window.jspdf?.jsPDF;
   if (!jsPDFClass) {
     showAnswerSheetError("تعذّر تحميل مولّد ملفات PDF. أعد تحميل الصفحة ثم حاول مرة أخرى.");
@@ -1730,14 +1812,14 @@ async function handleAnswerSheetSubmit(event) {
   for (const control of controls) control.disabled = true;
   els.answerSheetGenerateBtn.classList.add("is-busy");
   els.answerSheetGenerateText.textContent = "جارٍ تجهيز أوراق الطلاب…";
-  announce(`جارٍ تجهيز أوراق إجابات ${formatNumber(students.length)} طالبًا في ${stageName}.`);
+  announce(`جارٍ تجهيز أوراق إجابات ${formatNumber(answerStudents.length)} طالبًا في ${stageName}.`);
   await nextPaint();
 
   try {
     const result = await createAnswerSheetPdf({
       version,
       counts,
-      students,
+      students: answerStudents,
       stageName,
       subject,
       jsPDF: jsPDFClass,
@@ -1808,6 +1890,10 @@ function boot() {
   });
 
   els.previewSearch.addEventListener("input", filterPreview);
+  els.seatStartInput.addEventListener("input", () => {
+    readSeatStart();
+    refreshPreviewSeatNumbers();
+  });
   els.generateBtn.addEventListener("click", generateCorrectionFile);
   els.generateAllStagesBtn.addEventListener("click", generateAllStagesFile);
   els.downloadAgainBtn.addEventListener("click", downloadAgain);

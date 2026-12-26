@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import {
+  DEFAULT_SEAT_START,
   GuidanceInputError,
+  MAX_SEAT_START,
   OUTPUT_ALL_STAGES_FILENAME,
   OUTPUT_FILENAME,
   OUTPUT_HEADERS,
@@ -20,6 +22,8 @@ import {
   observationFileName,
   observationGroupsFor,
   parseGuidanceRows,
+  normalizeSeatStart,
+  seatNumberSequence,
   stageNameFromCode,
   toLatinDigits,
 } from "../assets/js/engine.js";
@@ -347,7 +351,10 @@ test("buildCorrectionWorkbook writes one styled RTL sheet with the exact request
     { studentId: "1000000002", name: "ليان أحمد عبدالرحمن القحطاني", classLabel: "ثاني متوسط - 2", stageName: "ثاني متوسط" },
     { studentId: "11/127592", name: "شروق عبدالله عثمان", classLabel: "ثالث متوسط - 4", stageName: "ثالث متوسط" },
   ];
-  const bytes = await buildCorrectionWorkbook(records, ExcelJS, { now: new Date("2026-01-01T00:00:00Z") });
+  const bytes = await buildCorrectionWorkbook(records, ExcelJS, {
+    now: new Date("2026-01-01T00:00:00Z"),
+    seatStart: 500,
+  });
   assert.ok(bytes instanceof Uint8Array);
   assert.ok(bytes.byteLength > 5000);
 
@@ -359,14 +366,15 @@ test("buildCorrectionWorkbook writes one styled RTL sheet with the exact request
   assert.equal(sheet.views[0].rightToLeft, true);
   assert.equal(sheet.views[0].state, "frozen");
   assert.equal(sheet.views[0].ySplit, 1);
-  assert.equal(String(sheet.autoFilter), `A1:C${records.length + 1}`);
+  assert.equal(String(sheet.autoFilter), `A1:D${records.length + 1}`);
   assert.equal(sheet.columns[0].width, 19);
   assert.equal(sheet.columns[1].width, 44);
   assert.equal(sheet.columns[2].width, 23);
-  assert.deepEqual(OUTPUT_HEADERS, ["رقم الطالب", "الاسم", "الصف"]);
+  assert.equal(sheet.columns[3].width, 16);
+  assert.deepEqual(OUTPUT_HEADERS, ["رقم الطالب", "الاسم", "الصف", "رقم الجلوس"]);
 
   for (let row = 1; row <= 4; row += 1) {
-    assert.equal(sheet.getRow(row).cellCount, 3);
+    assert.equal(sheet.getRow(row).cellCount, 4);
   }
   assert.deepEqual(sheet.getRow(1).values.slice(1), OUTPUT_HEADERS);
   assert.equal(sheet.getRow(1).getCell(1).fill.fgColor.argb, "FF123D33");
@@ -375,9 +383,27 @@ test("buildCorrectionWorkbook writes one styled RTL sheet with the exact request
   assert.equal(sheet.getRow(2).getCell(1).numFmt, "@");
   assert.equal(sheet.getRow(2).getCell(2).value, "نورة محمد عبد الله الشهري");
   assert.equal(sheet.getRow(2).getCell(3).value, "أول متوسط - 1");
+  assert.equal(sheet.getRow(2).getCell(4).value, 500);
+  assert.equal(sheet.getRow(2).getCell(4).numFmt, "0");
+  assert.equal(sheet.getRow(3).getCell(4).value, 501);
   assert.equal(sheet.getRow(4).getCell(1).value, "11/127592");
   assert.equal(sheet.getRow(4).getCell(2).value, "شروق عبدالله عثمان");
+  assert.equal(sheet.getRow(4).getCell(4).value, 502);
+  assert.equal(sheet.pageSetup.printArea, `A1:D${records.length + 1}`);
   assert.equal(sheet.rowCount, 4);
+});
+
+test("seat numbering defaults to 1, accepts a chosen start, and rejects invalid starts", () => {
+  assert.equal(DEFAULT_SEAT_START, 1);
+  assert.equal(MAX_SEAT_START, 999999);
+  assert.equal(normalizeSeatStart(), 1);
+  assert.equal(normalizeSeatStart("1001"), 1001);
+  assert.deepEqual(seatNumberSequence([{}, {}, {}], 17), [17, 18, 19]);
+  assert.deepEqual(seatNumberSequence([], 17), []);
+  assert.throws(() => normalizeSeatStart("0"), /عددًا صحيحًا/);
+  assert.throws(() => normalizeSeatStart("1.5"), /عددًا صحيحًا/);
+  assert.throws(() => normalizeSeatStart("abc"), /عددًا صحيحًا/);
+  assert.throws(() => normalizeSeatStart("1000000"), /عددًا صحيحًا/);
 });
 
 test("output filename is the Arabic base name requested by the user", () => {
@@ -390,7 +416,10 @@ test("buildAllStagesWorkbook writes الصف الأول/الثاني/الثال�
     { studentId: "11/127592", name: "شروق عبدالله عثمان", classLabel: "أول متوسط - 2", stageName: "أول متوسط" },
     { studentId: "1000000002", name: "ليان أحمد عبدالرحمن القحطاني", classLabel: "ثالث متوسط - 2", stageName: "ثالث متوسط" },
   ];
-  const bytes = await buildAllStagesWorkbook(records, ExcelJS, { now: new Date("2026-01-01T00:00:00Z") });
+  const bytes = await buildAllStagesWorkbook(records, ExcelJS, {
+    now: new Date("2026-01-01T00:00:00Z"),
+    seatStart: 101,
+  });
   assert.ok(bytes instanceof Uint8Array);
   assert.ok(bytes.byteLength > 5000);
 
@@ -418,10 +447,13 @@ test("buildAllStagesWorkbook writes الصف الأول/الثاني/الثال�
   assert.equal(first.getRow(2).getCell(1).numFmt, "@");
   assert.equal(first.getRow(2).getCell(2).value, "نورة محمد عبد الله الشهري");
   assert.equal(first.getRow(2).getCell(3).value, "أول متوسط - 1");
+  assert.equal(first.getRow(2).getCell(4).value, 101);
   assert.equal(first.getRow(3).getCell(1).value, "11/127592");
   assert.equal(first.getRow(3).getCell(3).value, "أول متوسط - 2");
+  assert.equal(first.getRow(3).getCell(4).value, 102);
   assert.equal(third.getRow(2).getCell(2).value, "ليان أحمد عبدالرحمن القحطاني");
   assert.equal(third.getRow(2).getCell(3).value, "ثالث متوسط - 2");
+  assert.equal(third.getRow(2).getCell(4).value, 103);
 
   for (const sheet of workbook.worksheets) {
     assert.equal(sheet.views[0].rightToLeft, true);
@@ -431,14 +463,14 @@ test("buildAllStagesWorkbook writes الصف الأول/الثاني/الثال�
     assert.equal(sheet.getRow(1).getCell(1).font.bold, true);
     assert.deepEqual(
       sheet.columns.map((column) => column.width),
-      [19, 44, 23],
+      [19, 44, 23, 16],
     );
   }
-  assert.equal(String(first.autoFilter), "A1:C3");
+  assert.equal(String(first.autoFilter), "A1:D3");
   assert.equal(second.autoFilter, undefined);
-  assert.equal(String(third.autoFilter), "A1:C2");
-  assert.equal(first.pageSetup.printArea, "A1:C3");
-  assert.equal(second.pageSetup.printArea, "A1:C1");
+  assert.equal(String(third.autoFilter), "A1:D2");
+  assert.equal(first.pageSetup.printArea, "A1:D3");
+  assert.equal(second.pageSetup.printArea, "A1:D1");
   assert.equal(first.properties.tabColor.argb, "FF124C3B");
   assert.equal(second.properties.tabColor.argb, "FFD5A34D");
   assert.equal(third.properties.tabColor.argb, "FF527B9D");

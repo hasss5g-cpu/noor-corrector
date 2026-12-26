@@ -578,7 +578,7 @@ a {
 }
 
 .preview-table td:first-child {
-  width: 22%;
+  width: 17%;
   color: #486158;
   font-size: 11.5px;
   font-weight: 500;
@@ -588,14 +588,23 @@ a {
 }
 
 .preview-table td:nth-child(2) {
-  width: 49%;
+  width: 37%;
   color: #203a30;
   font-size: 13px;
   font-weight: 500;
 }
 
+.preview-table td:nth-child(3) {
+  width: 26%;
+}
+
 .preview-table td:last-child {
-  width: 29%;
+  width: 20%;
+  color: #315247;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .class-pill {
@@ -760,15 +769,19 @@ a {
   }
 
   .preview-table th:first-child {
-    width: 27%;
+    width: 22%;
   }
 
   .preview-table th:nth-child(2) {
-    width: 42%;
+    width: 37%;
+  }
+
+  .preview-table th:nth-child(3) {
+    width: 25%;
   }
 
   .preview-table th:last-child {
-    width: 31%;
+    width: 16%;
   }
 
   .preview-table td {
@@ -790,6 +803,7 @@ a {
 
   .preview-table td:last-child {
     width: auto;
+    font-size: 10.5px;
   }
 
   .preview-table .class-pill {

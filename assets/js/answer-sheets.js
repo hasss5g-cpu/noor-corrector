@@ -301,6 +301,9 @@ function drawHeaderValue(ctx, text, right, baseline, maxWidth, startSize, minSiz
 function drawStudentHeader(ctx, student, subject) {
   // Baselines and right-hand edges were measured from the Word-rendered
   // template header. The printed labels stay untouched; we only add values.
+  if (student.seatNumber !== undefined && student.seatNumber !== null) {
+    drawHeaderValue(ctx, String(student.seatNumber), 325.1, 234.5, 184, 18.66, 13.3);
+  }
   drawHeaderValue(ctx, student.name, 390.6, 199.3, 250, 16, 12);
   drawHeaderValue(ctx, student.classLabel, 355.5, 268.4, 214, 18.66, 13.3);
   drawHeaderValue(ctx, subject, 368.5, 304.9, 224, 18.66, 13.3);

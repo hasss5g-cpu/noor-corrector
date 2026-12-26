@@ -8,7 +8,9 @@
 
 export const OUTPUT_FILENAME = "قاعدة التصحيح الآلي.xlsx";
 export const OUTPUT_SHEET_NAME = "قاعدة التصحيح الآلي";
-export const OUTPUT_HEADERS = ["رقم الطالب", "الاسم", "الصف"];
+export const OUTPUT_HEADERS = ["رقم الطالب", "الاسم", "الصف", "رقم الجلوس"];
+export const DEFAULT_SEAT_START = 1;
+export const MAX_SEAT_START = 999999;
 export const OUTPUT_ALL_STAGES_FILENAME = "قاعدة التصحيح الآلي - كل المراحل.xlsx";
 export const STAGE_SHEET_DEFINITIONS = Object.freeze([
   { stageName: "أول متوسط", sheetName: "الصف الأول", tabColor: "FF124C3B" },
@@ -20,6 +22,21 @@ export const STAGE_ORDER = ["أول متوسط", "ثاني متوسط", "ثال�
 export const EDUCATION_ADMINISTRATION = "الإدارة العامة للتعليم بمنطقة مكة المكرمة";
 export const EDUCATION_UNIT = "وحدة المرحلة المتوسطة";
 export const ACADEMIC_TIME_ZONE = "Asia/Riyadh";
+
+export function normalizeSeatStart(value = DEFAULT_SEAT_START) {
+  const text = String(value ?? "").trim();
+  const parsed = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(parsed) || parsed < 1 || parsed > MAX_SEAT_START) {
+    throw new RangeError(`بداية رقم الجلوس يجب أن تكون عددًا صحيحًا من 1 إلى ${MAX_SEAT_START}.`);
+  }
+  return parsed;
+}
+
+/** Sequential seat numbers in the current record order. */
+export function seatNumberSequence(records, seatStart = DEFAULT_SEAT_START) {
+  const start = normalizeSeatStart(seatStart);
+  return (records || []).map((_, index) => start + index);
+}
 
 const STAGE_RULES = [
   { pattern: /^0?7(?:\d{2})?$/, name: "أول متوسط" },
@@ -768,7 +785,7 @@ function applyThinBorder(cell, color = "FFDCE7E1") {
  *
  * @param {ReturnType<typeof parseGuidanceRows>["records"]} records
  * @param {typeof import("exceljs")} ExcelJS
- * @param {{ now?: Date }} [options]
+ * @param {{ now?: Date, seatStart?: number }} [options]
  * @returns {Promise<Uint8Array>}
  */
 export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
@@ -780,6 +797,7 @@ export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
   }
 
   const now = options.now instanceof Date ? options.now : new Date();
+  const seatStart = normalizeSeatStart(options.seatStart ?? DEFAULT_SEAT_START);
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "مساند ريمارك omr — مولّد قاعدة التصحيح الآلي";
   workbook.lastModifiedBy = "مساند ريمارك omr";
@@ -829,6 +847,7 @@ export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
     { key: "studentId", width: 19 },
     { key: "name", width: 44 },
     { key: "classLabel", width: 23 },
+    { key: "seatNumber", width: 16 },
   ];
 
   const headerRow = worksheet.addRow(OUTPUT_HEADERS);
@@ -857,10 +876,10 @@ export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
   };
 
   records.forEach((record, index) => {
-    const row = worksheet.addRow([String(record.studentId), record.name, record.classLabel]);
+    const row = worksheet.addRow([String(record.studentId), record.name, record.classLabel, seatStart + index]);
     row.height = 24;
     const zebraFill = index % 2 === 1 ? "FFF7FAF8" : "FFFFFFFF";
-    const cells = [row.getCell(1), row.getCell(2), row.getCell(3)];
+    const cells = [row.getCell(1), row.getCell(2), row.getCell(3), row.getCell(4)];
 
     cells.forEach((cell, cellIndex) => {
       applySolidFill(cell, cellIndex === 2 ? stageTints[record.stageName] || "FFEAF4EE" : zebraFill);
@@ -877,7 +896,7 @@ export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
         readingOrder: "rtl",
         wrapText: false,
       };
-      cell.numFmt = "@";
+      cell.numFmt = cellIndex === 3 ? "0" : "@";
     });
 
     // Identifiers must remain exact text (leading zeros, slashes, etc.).
@@ -885,8 +904,8 @@ export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
   });
 
   const lastRow = records.length + 1;
-  worksheet.autoFilter = `A1:C${lastRow}`;
-  worksheet.pageSetup.printArea = `A1:C${lastRow}`;
+  worksheet.autoFilter = `A1:D${lastRow}`;
+  worksheet.pageSetup.printArea = `A1:D${lastRow}`;
   worksheet.headerFooter.oddFooter = `&C&"Tahoma,Regular"صفحة &P من &N`;
   worksheet.headerFooter.evenFooter = worksheet.headerFooter.oddFooter;
   worksheet.headerFooter.firstFooter = worksheet.headerFooter.oddFooter;
@@ -901,7 +920,7 @@ const STAGE_SHEET_TINTS = {
   "ثالث متوسط": "FFEAF1F8",
 };
 
-function addCorrectionStageSheet(workbook, records, definition) {
+function addCorrectionStageSheet(workbook, entries, definition) {
   const worksheet = workbook.addWorksheet(definition.sheetName, {
     properties: { tabColor: { argb: definition.tabColor }, defaultRowHeight: 24 },
     views: [
@@ -938,6 +957,7 @@ function addCorrectionStageSheet(workbook, records, definition) {
     { key: "studentId", width: 19 },
     { key: "name", width: 44 },
     { key: "classLabel", width: 23 },
+    { key: "seatNumber", width: 16 },
   ];
 
   const headerRow = worksheet.addRow(OUTPUT_HEADERS);
@@ -958,11 +978,11 @@ function addCorrectionStageSheet(workbook, records, definition) {
     };
   });
 
-  records.forEach((record, index) => {
-    const row = worksheet.addRow([String(record.studentId), record.name, record.classLabel]);
+  entries.forEach(({ record, seatNumber }, index) => {
+    const row = worksheet.addRow([String(record.studentId), record.name, record.classLabel, seatNumber]);
     row.height = 24;
     const zebraFill = index % 2 === 1 ? "FFF7FAF8" : "FFFFFFFF";
-    const cells = [row.getCell(1), row.getCell(2), row.getCell(3)];
+    const cells = [row.getCell(1), row.getCell(2), row.getCell(3), row.getCell(4)];
 
     cells.forEach((cell, cellIndex) => {
       applySolidFill(cell, cellIndex === 2 ? STAGE_SHEET_TINTS[record.stageName] || "FFEAF4EE" : zebraFill);
@@ -979,14 +999,14 @@ function addCorrectionStageSheet(workbook, records, definition) {
         readingOrder: "rtl",
         wrapText: false,
       };
-      cell.numFmt = "@";
+      cell.numFmt = cellIndex === 3 ? "0" : "@";
     });
     row.getCell(1).numFmt = "@";
   });
 
-  const lastRow = records.length + 1;
-  if (records.length) worksheet.autoFilter = `A1:C${lastRow}`;
-  worksheet.pageSetup.printArea = `A1:C${lastRow}`;
+  const lastRow = entries.length + 1;
+  if (entries.length) worksheet.autoFilter = `A1:D${lastRow}`;
+  worksheet.pageSetup.printArea = `A1:D${lastRow}`;
   worksheet.headerFooter.oddFooter = `&C&"Tahoma,Regular"صفحة &P من &N`;
   worksheet.headerFooter.evenFooter = worksheet.headerFooter.oddFooter;
   worksheet.headerFooter.firstFooter = worksheet.headerFooter.oddFooter;
@@ -1000,7 +1020,7 @@ function addCorrectionStageSheet(workbook, records, definition) {
  *
  * @param {ReturnType<typeof parseGuidanceRows>["records"]} records
  * @param {typeof import("exceljs")} ExcelJS
- * @param {{ now?: Date }} [options]
+ * @param {{ now?: Date, seatStart?: number }} [options]
  * @returns {Promise<Uint8Array>}
  */
 export async function buildAllStagesWorkbook(records, ExcelJS, options = {}) {
@@ -1025,9 +1045,12 @@ export async function buildAllStagesWorkbook(records, ExcelJS, options = {}) {
   workbook.company = "مساند ريمارك omr";
   workbook.manager = "";
 
+  const seatNumbers = seatNumberSequence(records, options.seatStart ?? DEFAULT_SEAT_START);
   for (const definition of STAGE_SHEET_DEFINITIONS) {
-    const stageRecords = records.filter((record) => record.stageName === definition.stageName);
-    addCorrectionStageSheet(workbook, stageRecords, definition);
+    const entries = records
+      .map((record, index) => ({ record, seatNumber: seatNumbers[index] }))
+      .filter(({ record }) => record.stageName === definition.stageName);
+    addCorrectionStageSheet(workbook, entries, definition);
   }
 
   const buffer = await workbook.xlsx.writeBuffer();

@@ -2285,7 +2285,7 @@ button:focus-visible {
 }
 
 .preview-table td:nth-child(1) {
-  width: 22%;
+  width: 17%;
   color: #486158;
   font-size: 11.5px;
   font-weight: 500;
@@ -2295,14 +2295,23 @@ button:focus-visible {
 }
 
 .preview-table td:nth-child(2) {
-  width: 49%;
+  width: 37%;
   color: #203a30;
   font-size: 13px;
   font-weight: 500;
 }
 
 .preview-table td:nth-child(3) {
-  width: 29%;
+  width: 26%;
+}
+
+.preview-table td:nth-child(4) {
+  width: 20%;
+  color: #315247;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .class-pill {
@@ -2471,6 +2480,61 @@ button:focus-visible {
   z-index: 1;
   flex: 0 0 auto;
   min-width: 264px;
+}
+
+.seat-start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+  padding: 8px 10px;
+  border: 1px solid rgba(221, 242, 154, 0.24);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(241, 248, 231, 0.92);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.seat-start > span {
+  white-space: nowrap;
+}
+
+.seat-start input {
+  flex: 0 0 auto;
+  width: 82px;
+  height: 33px;
+  padding: 0 6px;
+  border: 1px solid rgba(221, 242, 154, 0.34);
+  border-radius: 8px;
+  outline: none;
+  background: #fbfdf8;
+  color: #143c30;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.seat-start input:focus {
+  border-color: var(--lime);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(221, 242, 154, 0.16);
+}
+
+.seat-start input[aria-invalid="true"] {
+  border-color: #f1a57e;
+  box-shadow: 0 0 0 3px rgba(241, 165, 126, 0.16);
+}
+
+.seat-start__error {
+  margin: -3px 2px 9px;
+  color: #ffd3be;
+  font-size: 10.5px;
+  line-height: 1.6;
 }
 
 .btn--generate {
@@ -4489,15 +4553,19 @@ button:focus-visible {
   }
 
   .preview-table th:nth-child(1) {
-    width: 27%;
+    width: 22%;
   }
 
   .preview-table th:nth-child(2) {
-    width: 42%;
+    width: 37%;
   }
 
   .preview-table th:nth-child(3) {
-    width: 31%;
+    width: 25%;
+  }
+
+  .preview-table th:last-child {
+    width: 16%;
   }
 
   .preview-table td {
@@ -4519,6 +4587,11 @@ button:focus-visible {
 
   .preview-table td:nth-child(3) {
     width: auto;
+  }
+
+  .preview-table td:nth-child(4) {
+    width: auto;
+    font-size: 10.5px;
   }
 
   .class-pill {

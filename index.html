@@ -281,7 +281,7 @@
                 <div class="preview-head">
                   <div>
                     <h4 id="previewTitle">معاينة القاعدة الناتجة</h4>
-                    <p>هكذا ستظهر الصفوف في Excel — الأعمدة من اليمين: رقم الطالب، الاسم، الصف.</p>
+                    <p>هكذا ستظهر الصفوف في Excel — الأعمدة من اليمين: رقم الطالب، الاسم، الصف، رقم الجلوس.</p>
                   </div>
                   <label class="search-box" for="previewSearch">
                     <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
@@ -296,6 +296,7 @@
                         <th scope="col">رقم الطالب</th>
                         <th scope="col">الاسم</th>
                         <th scope="col">الصف</th>
+                        <th scope="col">رقم الجلوس</th>
                       </tr>
                     </thead>
                     <tbody id="previewBody"></tbody>
@@ -316,7 +317,7 @@
                 <div class="generate-card__copy">
                   <p class="eyebrow eyebrow--on-dark"><span class="eyebrow__line" aria-hidden="true"></span> الخطوة الأخيرة</p>
                   <h3 id="generateTitle">القاعدة جاهزة للانطلاق.</h3>
-                  <p id="generateDescription">ملف Excel واحد بثلاثة أعمدة فقط، منسّق ومهيّأ للاستيراد في ريمارك.</p>
+                  <p id="generateDescription">ملف Excel واحد بأربعة أعمدة، منسّق ومهيّأ للاستيراد في ريمارك.</p>
                   <ul class="generate-meta" aria-label="مواصفات الملف">
                     <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> <span id="generateSummary">—</span></li>
                     <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> اتجاه من اليمين لليسار</li>
@@ -324,6 +325,11 @@
                   </ul>
                 </div>
                 <div class="generate-card__action">
+                  <label class="seat-start" for="seatStartInput">
+                    <span>بداية رقم الجلوس من</span>
+                    <input id="seatStartInput" type="number" inputmode="numeric" min="1" max="999999" step="1" value="1" autocomplete="off" aria-describedby="seatStartError">
+                  </label>
+                  <p class="seat-start__error" id="seatStartError" role="alert" hidden></p>
                   <button class="btn btn--lime btn--generate" id="generateBtn" type="button">
                     <span class="btn__spinner" aria-hidden="true"></span>
                     <svg class="icon btn__idle-icon" aria-hidden="true"><use href="#i-download"></use></svg>
