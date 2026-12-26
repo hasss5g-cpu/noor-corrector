@@ -253,10 +253,6 @@
                     <span class="soft-icon" aria-hidden="true"><svg class="icon"><use href="#i-layers"></use></svg></span>
                   </div>
                   <div class="stage-bars" id="distributionBars"></div>
-                  <div class="stage-downloads" id="stageDownloads" hidden>
-                    <span class="stage-downloads__label">توليد ملف Excel مستقل لكل مرحلة</span>
-                    <div class="stage-downloads__buttons" id="stageDownloadButtons"></div>
-                  </div>
                 </section>
 
                 <section class="info-card warnings-card" id="warningsCard" aria-labelledby="warningsTitle">
@@ -348,14 +344,18 @@
                   <button class="btn btn--lime btn--generate" id="generateBtn" type="button">
                     <span class="btn__spinner" aria-hidden="true"></span>
                     <svg class="icon btn__idle-icon" aria-hidden="true"><use href="#i-download"></use></svg>
-                    <span id="generateBtnText">توليد القاعدة وتنزيلها</span>
+                    <span id="generateBtnText">توليد القاعدة الشاملة</span>
                   </button>
+                  <div class="stage-downloads" id="stageDownloads" hidden>
+                    <span class="stage-downloads__label">توليد ملف Excel مستقل لكل مرحلة</span>
+                    <div class="stage-downloads__buttons" id="stageDownloadButtons"></div>
+                  </div>
                   <button class="btn btn--generate-secondary btn--generate" id="generateAllStagesBtn" type="button" title="ملف Excel بثلاثة شيتات: الصف الأول، الصف الثاني، الصف الثالث.">
                     <span class="btn__spinner" aria-hidden="true"></span>
                     <svg class="icon btn__idle-icon" aria-hidden="true"><use href="#i-layers"></use></svg>
                     <span id="generateAllStagesText">توليد قاعدة لكل المرحلة</span>
                   </button>
-                  <p class="generate-card__note" id="generateNote">الأول: ملف واحد بمعاينة. الثاني: 3 شيتات للصفوف الثلاثة.</p>
+                  <p class="generate-card__note" id="generateNote">القاعدة الشاملة: ملف واحد بمعاينة. «قاعدة لكل المرحلة»: 3 شيتات للصفوف الثلاثة.</p>
                 </div>
               </div>
 

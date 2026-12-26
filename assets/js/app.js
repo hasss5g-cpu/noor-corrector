@@ -354,7 +354,7 @@ function enterUploadAttempt() {
   els.resultBox.hidden = true;
   els.generateCard.classList.remove("is-busy");
   els.generateBtn.disabled = false;
-  els.generateBtnText.textContent = "توليد القاعدة وتنزيلها";
+  els.generateBtnText.textContent = "توليد القاعدة الشاملة";
   els.generateAllStagesBtn.classList.remove("is-busy");
   els.generateAllStagesBtn.disabled = false;
   els.generateAllStagesText.textContent = "توليد قاعدة لكل المرحلة";
@@ -541,7 +541,7 @@ function renderStageDownloads(analysis) {
   for (const stage of stages) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "btn btn--soft btn--small stage-download-btn";
+    button.className = "btn btn--generate-secondary btn--small stage-download-btn";
     button.dataset.stage = stage.name;
     button.title = `تنزيل قاعدة Excel لطلاب ${stage.name}`;
     button.disabled = !analysis.canGenerate;
@@ -737,16 +737,16 @@ function renderReview() {
   )} مراحل`;
   els.generateTitle.textContent = analysis.canGenerate ? "القاعدة جاهزة للانطلاق." : "القاعدة ليست جاهزة بعد.";
   els.generateDescription.textContent = analysis.canGenerate
-    ? "ملف Excel بأربعة أعمدة (منها رقم الجلوس)؛ يمكنك توليد ملف واحد، أو 3 شيتات، أو ملف مستقل لكل مرحلة من بطاقة توزيع الطلاب."
+    ? "ملف Excel بأربعة أعمدة (منها رقم الجلوس)؛ يمكنك توليد القاعدة الشاملة، أو ملف مستقل لكل مرحلة، أو 3 شيتات."
     : "أصلح الملاحظات المانعة أعلاه ثم ارفع الملف مرة أخرى. لم نحذف أي صف من بياناتك.";
   els.generateNote.textContent = analysis.canGenerate
-    ? "الأول: ملف واحد بمعاينة. الثاني: 3 شيتات للصفوف الثلاثة."
+    ? "القاعدة الشاملة: ملف واحد بمعاينة. «قاعدة لكل المرحلة»: 3 شيتات للصفوف الثلاثة."
     : "لن يبدأ التنزيل قبل إصلاح الملاحظات المانعة.";
   els.generateCard.classList.toggle("generate-card--blocked", !analysis.canGenerate);
   els.generateBtn.disabled = !analysis.canGenerate;
   els.generateBtn.title = analysis.canGenerate ? "" : "أصلح الملاحظات المانعة أولًا";
   els.generateBtnText.textContent = analysis.canGenerate
-    ? "توليد القاعدة وتنزيلها"
+    ? "توليد القاعدة الشاملة"
     : "أصلح الملاحظات المانعة أولًا";
   els.generateAllStagesBtn.disabled = !analysis.canGenerate;
   els.generateAllStagesBtn.title = analysis.canGenerate
@@ -1259,7 +1259,7 @@ async function generateAllStagesFile() {
     setStageDownloadButtonsDisabled(false);
     els.generateCard.classList.remove("is-busy");
     els.generateAllStagesText.textContent = "توليد قاعدة لكل المرحلة";
-    els.generateBtnText.textContent = state.generated ? "إعادة توليد الملف" : "توليد القاعدة وتنزيلها";
+    els.generateBtnText.textContent = state.generated ? "إعادة توليد القاعدة الشاملة" : "توليد القاعدة الشاملة";
     if (!succeeded && state.generated) setStepper("done");
   }
 }
@@ -1373,7 +1373,7 @@ async function generateCorrectionFile() {
     els.generateAllStagesBtn.disabled = !analysis.canGenerate;
     setStageDownloadButtonsDisabled(false);
     els.generateAllStagesBtn.classList.remove("is-busy");
-    els.generateBtnText.textContent = succeeded ? "إعادة توليد الملف" : "توليد القاعدة وتنزيلها";
+    els.generateBtnText.textContent = succeeded ? "إعادة توليد القاعدة الشاملة" : "توليد القاعدة الشاملة";
     els.generateAllStagesText.textContent = "توليد قاعدة لكل المرحلة";
     if (!succeeded) setStepper(2);
   }

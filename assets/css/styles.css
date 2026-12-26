@@ -2655,6 +2655,44 @@ button:focus-visible {
   text-align: center;
 }
 
+.generate-card__action .stage-downloads {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px dashed rgba(221, 242, 154, 0.2);
+}
+
+.generate-card__action .stage-downloads[hidden] {
+  display: none;
+}
+
+.generate-card__action .stage-downloads__label {
+  color: rgba(241, 248, 231, 0.72);
+  font-size: 10.5px;
+  line-height: 1.7;
+  text-align: right;
+}
+
+.generate-card__action .stage-downloads__buttons {
+  display: grid;
+  gap: 5px;
+}
+
+.generate-card__action .stage-download-btn {
+  justify-content: center;
+  min-height: 32px;
+  margin-top: 0;
+  padding: 0.32rem 0.65rem;
+  border-color: rgba(221, 242, 154, 0.23);
+  border-radius: 10px;
+  background: rgba(252, 249, 238, 0.045);
+  color: #f1f8e3;
+  font-size: 11.5px;
+  gap: 4px;
+}
+
 .generate-card.is-busy #generateBtn .btn__idle-icon {
   display: none;
 }
