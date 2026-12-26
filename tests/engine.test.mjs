@@ -507,6 +507,20 @@ test("observationGroupsFor preserves base order and groups per class", () => {
   assert.equal(single.length, 1);
   assert.deepEqual(single[0].students.map((student) => student.studentId), ["A", "C"]);
   assert.deepEqual(observationGroupsFor(records, { stageName: "ثالث متوسط", classNumber: "__all__" }), []);
+
+  const allStages = observationGroupsFor(records, { stageName: "__all__", classNumber: "__all__" });
+  assert.deepEqual(
+    allStages.map((group) => group.classLabel),
+    ["أول متوسط - 2", "أول متوسط - 1", "ثاني متوسط - 1"],
+  );
+  assert.deepEqual(allStages[2].students.map((student) => student.studentId), ["X"]);
+
+  const firstClassEverywhere = observationGroupsFor(records, { stageName: "__all__", classNumber: "1" });
+  assert.deepEqual(
+    firstClassEverywhere.map((group) => group.classLabel),
+    ["أول متوسط - 1", "ثاني متوسط - 1"],
+  );
+  assert.deepEqual(firstClassEverywhere[0].students.map((student) => student.studentId), ["B"]);
 });
 
 test("paginateObservationGroups fits every class on exactly one page and filters empty groups", () => {
@@ -543,6 +557,14 @@ test("observationFileName produces safe Arabic names for single and combined she
   assert.equal(
     observationFileName({ stageName: "ثاني متوسط", classLabel: "ثاني متوسط - 2", subject: 'رياضيات/إضافية: "أ"' }),
     "كشف الرصد - ثاني متوسط - 2 - رياضيات - إضافية - أ.pdf",
+  );
+  assert.equal(
+    observationFileName({ stageName: "__all__", subject: "رياضيات", allClasses: true, allStages: true }),
+    "كشوف الرصد - كل المراحل - رياضيات.pdf",
+  );
+  assert.equal(
+    observationFileName({ stageName: "__all__", classNumber: "1", subject: "علوم", allStages: true }),
+    "كشوف الرصد - كل المراحل - الفصل 1 - علوم.pdf",
   );
 });
 

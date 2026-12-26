@@ -134,30 +134,36 @@ export function extractSchoolInfo(rows) {
 /**
  * Build the roster groups for observation sheets. Students keep their base
  * order; groups follow the first occurrence of each class in the base.
- * `classNumber === "__all__"` returns every class in the selected stage.
+ * `stageName === "__all__"` returns every stage in grade order, and
+ * `classNumber === "__all__"` returns every class in the selected stage(s).
  */
 export function observationGroupsFor(records, { stageName, classNumber = "__all__" }) {
-  const stageRecords = (records || []).filter((record) => record.stageName === stageName);
-  const classOrder = [];
-  for (const record of stageRecords) {
-    if (!classOrder.includes(record.classNumber)) classOrder.push(record.classNumber);
-  }
-  const selected =
-    classNumber === "__all__" || classNumber === undefined || classNumber === null
-      ? classOrder
-      : [String(classNumber)];
+  const stages = stageName === "__all__" ? STAGE_ORDER : [stageName];
+  const allRecords = records || [];
+  const groups = [];
+  for (const stage of stages) {
+    const stageRecords = allRecords.filter((record) => record.stageName === stage);
+    const classOrder = [];
+    for (const record of stageRecords) {
+      if (!classOrder.includes(record.classNumber)) classOrder.push(record.classNumber);
+    }
+    const selected =
+      classNumber === "__all__" || classNumber === undefined || classNumber === null
+        ? classOrder
+        : [String(classNumber)];
 
-  return selected
-    .map((number) => {
+    for (const number of selected) {
       const students = stageRecords.filter((record) => record.classNumber === String(number));
-      return {
-        stageName,
+      if (!students.length) continue;
+      groups.push({
+        stageName: stage,
         classNumber: String(number),
-        classLabel: students[0]?.classLabel || `${stageName} - ${number}`,
+        classLabel: students[0]?.classLabel || `${stage} - ${number}`,
         students,
-      };
-    })
-    .filter((group) => group.students.length > 0);
+      });
+    }
+  }
+  return groups;
 }
 
 /** A conservative file-name fragment for generated PDF names. */
@@ -174,8 +180,21 @@ export function safeFileNamePart(value, fallback = "") {
   return (cleaned || fallback).slice(0, 70);
 }
 
-export function observationFileName({ stageName, classLabel = "", subject, allClasses = false }) {
+export function observationFileName({
+  stageName,
+  classLabel = "",
+  classNumber = "",
+  subject,
+  allClasses = false,
+  allStages = false,
+}) {
   const safeSubject = safeFileNamePart(subject, "مادة");
+  if (allStages) {
+    const scope = allClasses
+      ? "كل المراحل"
+      : `كل المراحل - الفصل ${safeFileNamePart(classNumber, "غير محدد")}`;
+    return `كشوف الرصد - ${scope} - ${safeSubject}.pdf`;
+  }
   const safeStage = safeFileNamePart(stageName, "مرحلة");
   const safeClass = safeFileNamePart(classLabel, "صف");
   return allClasses

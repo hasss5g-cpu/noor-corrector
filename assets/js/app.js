@@ -105,8 +105,6 @@ const els = {
   observationClass: $("#observationClass"),
   observationSubject: $("#observationSubject"),
   observationPeriod: $("#observationPeriod"),
-  observationOtherField: $("#observationOtherField"),
-  observationOtherSubject: $("#observationOtherSubject"),
   observationDownloadBtn: $("#observationDownloadBtn"),
   observationDownloadText: $("#observationDownloadText"),
   observationPrintBtn: $("#observationPrintBtn"),
@@ -1104,17 +1102,16 @@ function getObservationLogo() {
 }
 
 function observationSubjectValue() {
-  if (els.observationSubject.value === "__other__") {
-    return els.observationOtherSubject.value.replace(/\s+/gu, " ").trim();
-  }
   return els.observationSubject.value;
 }
 
 function getObservationSelection() {
   const classNumber = els.observationClass.value;
+  const stageName = els.observationStage.value;
   return {
-    stageName: els.observationStage.value,
+    stageName,
     classNumber,
+    allStages: stageName === "__all__",
     allClasses: classNumber === "__all__",
     subject: observationSubjectValue(),
     period: els.observationPeriod.value,
@@ -1123,60 +1120,62 @@ function getObservationSelection() {
 
 function fillObservationClasses(preserveSelection = false) {
   const previous = els.observationClass.value;
+  const stageName = els.observationStage.value;
   const groups = observationGroupsFor(state.analysis.records, {
-    stageName: els.observationStage.value,
+    stageName,
     classNumber: "__all__",
   });
-  const options = groups.map((group) => {
+
+  const allOption = document.createElement("option");
+  allOption.value = "__all__";
+  allOption.textContent = "الكل";
+  const options = [allOption];
+  const seenClassNumbers = new Set();
+  for (const group of groups) {
+    if (stageName === "__all__") {
+      if (seenClassNumbers.has(group.classNumber)) continue;
+      seenClassNumbers.add(group.classNumber);
+    }
     const option = document.createElement("option");
     option.value = group.classNumber;
-    option.textContent = group.classLabel;
-    return option;
-  });
-  if (groups.length) {
-    const allOption = document.createElement("option");
-    allOption.value = "__all__";
-    allOption.textContent = `كل الصفوف — ملف PDF مجمّع (${pagesCountPhrase(observationGroupsPages(groups).length)})`;
-    options.push(allOption);
-  } else {
+    option.textContent = stageName === "__all__" ? `الفصل ${group.classNumber}` : group.classLabel;
+    options.push(option);
+  }
+  if (!groups.length) {
     const emptyOption = document.createElement("option");
     emptyOption.value = "";
-    emptyOption.textContent = "لا توجد صفوف في هذه المرحلة";
+    emptyOption.textContent = "لا توجد فصول في هذه المرحلة";
+    emptyOption.disabled = true;
     options.push(emptyOption);
   }
   els.observationClass.replaceChildren(...options);
   if (preserveSelection && Array.from(els.observationClass.options).some((option) => option.value === previous)) {
     els.observationClass.value = previous;
   } else {
-    els.observationClass.value = groups[0]?.classNumber || "";
+    els.observationClass.value = "__all__";
   }
-}
-
-function observationGroupsPages(groups) {
-  return paginateObservationGroups(groups);
 }
 
 function fillObservationStages() {
   const stages = state.analysis.stats.stageDistribution.map((stage) => stage.name);
-  const options = state.analysis.stats.stageDistribution.map((stage) => {
+  const allOption = document.createElement("option");
+  allOption.value = "__all__";
+  allOption.textContent = "الكل";
+  const options = [allOption, ...state.analysis.stats.stageDistribution.map((stage) => {
     const option = document.createElement("option");
     option.value = stage.name;
     option.textContent = `${stage.name} — ${studentCountPhrase(stage.count)}`;
     return option;
-  });
+  })];
   els.observationStage.replaceChildren(...options);
-  els.observationStage.value = stages[0] || "";
-  els.observationStage.disabled = stages.length <= 1;
+  els.observationStage.value = stages.length ? "__all__" : "";
+  els.observationStage.disabled = stages.length === 0;
   fillObservationClasses(false);
 }
 
-function toggleObservationOtherSubject({ focus = false } = {}) {
-  const isOther = els.observationSubject.value === "__other__";
-  els.observationOtherField.hidden = !isOther;
-  els.observationOtherSubject.required = isOther;
-  if (focus && isOther) {
-    window.requestAnimationFrame(() => els.observationOtherSubject.focus());
-  }
+function observationPrintLabel(selection) {
+  if (!selection.allClasses) return "طباعة الكشوف المحددة";
+  return selection.allStages ? "طباعة جميع كشوف المراحل" : "طباعة جميع كشوف صفوف المرحلة";
 }
 
 function updateObservationButtonState() {
@@ -1190,17 +1189,12 @@ function updateObservationButtonState() {
     stageName: selection.stageName,
     classNumber: selection.classNumber,
   });
-  const stageGroups = observationGroupsFor(state.analysis.records, {
-    stageName: selection.stageName,
-    classNumber: "__all__",
-  });
-  const hasClass = groups.some((group) => group.students.length > 0);
-  const hasStageClasses = stageGroups.length > 0;
+  const hasGroups = groups.some((group) => group.students.length > 0);
   const hasPdfEngine = Boolean(window.jspdf?.jsPDF);
   const hasSchoolName = Boolean(state.analysis?.meta?.schoolName);
   const canUseSheets = Boolean(selection.subject && hasSchoolName && state.analysis?.canGenerate);
-  const downloadReady = canUseSheets && hasClass && hasPdfEngine;
-  const printReady = canUseSheets && hasStageClasses;
+  const downloadReady = canUseSheets && hasGroups && hasPdfEngine;
+  const printReady = canUseSheets && hasGroups;
   const busy = state.reportBusy;
   const downloadBusy = busy && state.reportAction === "download";
   const printBusy = busy && state.reportAction === "print";
@@ -1214,27 +1208,32 @@ function updateObservationButtonState() {
   if (busy) return;
 
   els.observationDownloadText.textContent = "تنزيل كشوف الرصد";
-  els.observationPrintText.textContent = "طباعة جميع كشوف صفوف المرحلة";
-  els.observationPrintBtn.title = "يطبع كشوف جميع صفوف المرحلة المختارة بالمادة والفترة الحاليتين.";
+  els.observationPrintText.textContent = observationPrintLabel(selection);
+  els.observationPrintBtn.title = selection.allStages
+    ? "يطبع كشوف جميع المراحل المختارة بالمادة والفترة الحاليتين."
+    : selection.allClasses
+      ? "يطبع كشوف جميع فصول المرحلة المختارة بالمادة والفترة الحاليتين."
+      : "يطبع الكشوف المحددة بالمادة والفترة الحاليتين.";
 
   let note;
   if (!selection.subject) {
-    note =
-      els.observationSubject.value === "__other__"
-        ? "اكتب اسم المادة أولًا لتفعيل التنزيل والطباعة."
-        : "اختر المادة أولًا لتفعيل التنزيل والطباعة.";
-  } else if (!hasClass && !printReady) {
-    note = "اختر الصف أولًا لتفعيل التنزيل.";
+    note = "اختر المادة أولًا لتفعيل التنزيل والطباعة.";
+  } else if (!hasGroups) {
+    note = "اختر الفصل أولًا لتفعيل التنزيل.";
   } else if (!hasPdfEngine) {
     note = "تعذّر تحميل مولّد ملفات PDF للتنزيل؛ يبقى بإمكانك طباعة الكشوف.";
+  } else if (selection.allClasses && selection.allStages) {
+    note = `سيُنزّل ملف PDF واحد يضم ${pagesCountPhrase(groups.length)} لجميع فصول المراحل، مرتبة حسب القاعدة.`;
+  } else if (selection.allStages) {
+    note = `سيُنزّل ملف PDF واحد يضم ${pagesCountPhrase(groups.length)} للفصل ${selection.classNumber} في جميع المراحل.`;
   } else if (selection.allClasses) {
-    note = `سيُنزّل ملف PDF واحد يضم ${pagesCountPhrase(observationGroupsPages(groups).length)} لجميع صفوف المرحلة، مرتبة حسب القاعدة.`;
+    note = `سيُنزّل ملف PDF واحد يضم ${pagesCountPhrase(groups.length)} لجميع فصول المرحلة، مرتبة حسب القاعدة.`;
   } else {
     note = "سيُنزّل كشف الرصد بصيغة PDF جاهز للطباعة.";
   }
   els.observationDownloadBtn.title = !downloadReady
     ? hasPdfEngine
-      ? "اختر المادة والصف أولًا."
+      ? "اختر المادة والفصل أولًا."
       : "مولّد PDF غير متاح."
     : "";
   els.observationButtonNote.textContent = note;
@@ -1249,10 +1248,6 @@ function refreshObservationPreviewAndButton() {
     classNumber: selection.classNumber,
   });
   const pages = paginateObservationGroups(groups);
-  const allGroups = observationGroupsFor(state.analysis.records, {
-    stageName: selection.stageName,
-    classNumber: "__all__",
-  });
 
   if (pages.length) {
     const first = pages[0];
@@ -1269,11 +1264,11 @@ function refreshObservationPreviewAndButton() {
       `معاينة كشف الرصد — ${first.group.classLabel}${selection.subject ? ` — ${selection.subject}` : ""}`,
     );
     const totalSelected = groups.reduce((sum, group) => sum + group.students.length, 0);
-    els.observationPreviewMeta.textContent = selection.allClasses
-      ? `${formatNumber(allGroups.length)} كشوف · ${studentCountPhrase(totalSelected)} · ${pagesCountPhrase(pages.length)}`
+    els.observationPreviewMeta.textContent = selection.allClasses || selection.allStages
+      ? `${groups.length === 1 ? "كشف واحد" : `${formatNumber(groups.length)} كشوف`} · ${studentCountPhrase(totalSelected)} · ${pagesCountPhrase(pages.length)}`
       : `${first.group.classLabel} · ${studentCountPhrase(first.group.students.length)}`;
   } else {
-    els.observationPreviewMeta.textContent = "اختر الصف لعرض المعاينة";
+    els.observationPreviewMeta.textContent = "اختر الفصل لعرض المعاينة";
   }
   updateObservationButtonState();
 }
@@ -1320,15 +1315,12 @@ function updateObservationReportUI() {
   fillObservationStages();
   els.observationSubject.value = "";
   els.observationPeriod.value = "";
-  els.observationOtherSubject.value = "";
-  toggleObservationOtherSubject();
   els.reportResult.hidden = true;
   refreshObservationPreviewAndButton();
 }
 
-function onObservationSelectionChange({ focusOther = false } = {}) {
+function onObservationSelectionChange() {
   els.reportResult.hidden = true;
-  toggleObservationOtherSubject({ focus: focusOther });
   refreshObservationPreviewAndButton();
 }
 
@@ -1347,10 +1339,11 @@ async function handleObservationDownload(event) {
     classNumber: selection.classNumber,
   });
   if (!groups.length) {
-    showToast("اختر الصف أولًا لإعداد كشف الرصد.", 3200);
+    showToast("اختر الفصل أولًا لإعداد كشف الرصد.", 3200);
     els.observationClass.focus();
     return;
   }
+  const isBundle = selection.allClasses || selection.allStages || groups.length > 1;
   const jsPDFClass = window.jspdf?.jsPDF;
   if (!jsPDFClass) {
     showToast("تعذّر تحميل مولّد ملفات PDF. أعد تحميل الصفحة ثم حاول مرة أخرى.", 4200);
@@ -1366,7 +1359,7 @@ async function handleObservationDownload(event) {
   const pages = paginateObservationGroups(groups);
   els.observationDownloadText.textContent =
     pages.length > 1 ? `جارٍ تجهيز الصفحة 1 من ${formatNumber(pages.length)}…` : "جارٍ تجهيز كشف الرصد…";
-  announce("جارٍ تجهيز كشف الرصد.");
+  announce(isBundle ? "جارٍ تجهيز كشوف الرصد." : "جارٍ تجهيز كشف الرصد.");
   await nextPaint();
 
   try {
@@ -1375,8 +1368,10 @@ async function handleObservationDownload(event) {
     const fileName = observationFileName({
       stageName: selection.stageName,
       classLabel: groups[0].classLabel,
+      classNumber: selection.classNumber,
       subject: selection.subject,
       allClasses: selection.allClasses,
+      allStages: selection.allStages,
     });
     const blob = await createObservationPdf({
       groups,
@@ -1397,14 +1392,16 @@ async function handleObservationDownload(event) {
     triggerDownload(url, fileName);
 
     const totalStudents = groups.reduce((sum, group) => sum + group.students.length, 0);
-    els.reportResultTitle.textContent = selection.allClasses ? "تم تنزيل كشوف الرصد" : "تم تنزيل كشف الرصد";
+    els.reportResultTitle.textContent = isBundle ? "تم تنزيل كشوف الرصد" : "تم تنزيل كشف الرصد";
     els.reportResultMeta.textContent = `${fileName} · ${studentCountPhrase(totalStudents)} · ${pagesCountPhrase(
       pages.length,
     )} · ${formatBytes(blob.size)}`;
     els.reportResult.hidden = false;
-    showToast(selection.allClasses ? "بدأ تنزيل كشوف الرصد." : "بدأ تنزيل كشف الرصد.", 3600);
+    showToast(isBundle ? "بدأ تنزيل كشوف الرصد." : "بدأ تنزيل كشف الرصد.", 3600);
     announce(
-      `تم تجهيز ${selection.allClasses ? "كشوف الرصد" : "كشف الرصد"} وبدأ تنزيله. ${selection.allClasses ? formatNumber(groups.length) + " كشفًا" : groups[0].classLabel}.`,
+      `تم تجهيز ${isBundle ? "كشوف الرصد" : "كشف الرصد"} وبدأ تنزيله. ${
+        isBundle ? formatNumber(groups.length) + " كشفًا" : groups[0].classLabel
+      }.`,
     );
   } catch (error) {
     console.error("Could not create observation sheet PDF:", error);
@@ -1462,14 +1459,22 @@ async function handleObservationPrint() {
     els.observationSubject.focus();
     return;
   }
-  const stageGroups = observationGroupsFor(state.analysis.records, {
+  const groups = observationGroupsFor(state.analysis.records, {
     stageName: selection.stageName,
-    classNumber: "__all__",
+    classNumber: selection.classNumber,
   });
-  if (!stageGroups.length) {
-    showToast("لا توجد صفوف في هذه المرحلة.", 3200);
+  if (!groups.length) {
+    showToast("اختر الفصل أولًا لإعداد كشوف الرصد للطباعة.", 3200);
+    els.observationClass.focus();
     return;
   }
+  const scopeLabel = selection.allStages
+    ? selection.allClasses
+      ? "كل المراحل"
+      : `كل المراحل · الفصل ${selection.classNumber}`
+    : selection.allClasses
+      ? selection.stageName
+      : groups[0].classLabel;
 
   let printWindow = null;
   try {
@@ -1490,18 +1495,18 @@ async function handleObservationPrint() {
   els.changeFileBtn.disabled = true;
   els.removeFileBtn.disabled = true;
   updateObservationButtonState();
-  const pages = paginateObservationGroups(stageGroups);
+  const pages = paginateObservationGroups(groups);
   els.observationPrintText.textContent =
     pages.length > 1 ? `جارٍ تجهيز الصفحة 1 من ${formatNumber(pages.length)}…` : "جارٍ تجهيز نسخة الطباعة…";
-  announce("جارٍ تجهيز كشوف جميع صفوف المرحلة للطباعة.");
+  announce("جارٍ تجهيز كشوف الرصد للطباعة.");
   await nextPaint();
 
   try {
     const logo = await getObservationLogo();
     const academicYear = hijriYearFor(new Date());
     const html = await createObservationPrintDocument({
-      groups: stageGroups,
-      stageName: selection.stageName,
+      groups,
+      stageName: scopeLabel,
       schoolName: state.analysis.meta.schoolName,
       subject: selection.subject,
       period: selection.period,
@@ -1518,11 +1523,11 @@ async function handleObservationPrint() {
     printWindow.document.close();
     await waitForPrintImages(printWindow);
 
-    const totalStudents = stageGroups.reduce((sum, group) => sum + group.students.length, 0);
+    const totalStudents = groups.reduce((sum, group) => sum + group.students.length, 0);
     els.reportResultTitle.textContent = "تم تجهيز نسخة الطباعة";
-    els.reportResultMeta.textContent = `${formatNumber(stageGroups.length)} ${
-      stageGroups.length === 1 ? "كشف" : "كشوف"
-    } · ${selection.stageName} · ${selection.subject} · ${studentCountPhrase(totalStudents)} · ${pagesCountPhrase(pages.length)}`;
+    els.reportResultMeta.textContent = `${formatNumber(groups.length)} ${
+      groups.length === 1 ? "كشف" : "كشوف"
+    } · ${scopeLabel} · ${selection.subject} · ${studentCountPhrase(totalStudents)} · ${pagesCountPhrase(pages.length)}`;
     els.reportResult.hidden = false;
 
     printWindow.focus();
@@ -1532,8 +1537,8 @@ async function handleObservationPrint() {
       // Some browsers expose printing only from the print window itself; it
       // stays open with the ready-to-print sheets.
     }
-    showToast("فُتحت نافذة الطباعة لجميع كشوف صفوف المرحلة.", 4000);
-    announce(`تم تجهيز جميع كشوف صفوف ${selection.stageName} للطباعة في تبويب جديد.`);
+    showToast(`فُتحت نافذة الطباعة — ${scopeLabel}.`, 4000);
+    announce(`تم تجهيز ${formatNumber(groups.length)} ${groups.length === 1 ? "كشف" : "كشوف"} للطباعة في تبويب جديد — ${scopeLabel}.`);
   } catch (error) {
     console.error("Could not prepare observation sheets for printing:", error);
     if (printWindow && !printWindow.closed) {
@@ -1598,17 +1603,11 @@ function boot() {
   els.openPreviewBtn.addEventListener("click", openGeneratedPreview);
 
   els.observationStage.addEventListener("change", () => {
-    fillObservationClasses(false);
+    fillObservationClasses(els.observationStage.value !== "__all__");
     onObservationSelectionChange();
   });
   els.observationClass.addEventListener("change", () => onObservationSelectionChange());
-  els.observationSubject.addEventListener("change", () => {
-    onObservationSelectionChange({ focusOther: els.observationSubject.value === "__other__" });
-  });
-  els.observationOtherSubject.addEventListener("input", () => {
-    els.reportResult.hidden = true;
-    refreshObservationPreviewAndButton();
-  });
+  els.observationSubject.addEventListener("change", () => onObservationSelectionChange());
   els.observationPeriod.addEventListener("change", () => onObservationSelectionChange());
   els.observationForm.addEventListener("submit", handleObservationDownload);
   els.observationPrintBtn.addEventListener("click", handleObservationPrint);

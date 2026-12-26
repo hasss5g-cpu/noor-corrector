@@ -411,7 +411,7 @@
                 </span>
               </div>
               <h3>جهّز كشف الرصد</h3>
-              <p>اختر المرحلة والشعبة والمادة. يظهر الكشف بالترتيب نفسه الوارد في قاعدتك، دون تغيير.</p>
+              <p>اختر المرحلة والفصل والمادة. يظهر الكشف بالترتيب نفسه الوارد في قاعدتك، دون تغيير؛ واختيار «الكل» يضم جميع الفصول أو المراحل.</p>
 
               <form id="observationForm" novalidate>
                 <div class="observation-fields">
@@ -420,25 +420,17 @@
                     <select id="observationStage" name="stage"></select>
                   </label>
                   <label class="field" for="observationClass">
-                    <span>الصف</span>
+                    <span>الفصل</span>
                     <select id="observationClass" name="class"></select>
                   </label>
                   <label class="field" for="observationSubject">
                     <span>المادة</span>
                     <select id="observationSubject" name="subject">
                       <option value="">اختر المادة…</option>
-                      <option value="القرآن الكريم">القرآن الكريم</option>
-                      <option value="الدراسات الإسلامية">الدراسات الإسلامية</option>
-                      <option value="اللغة العربية">اللغة العربية</option>
-                      <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
-                      <option value="الرياضيات">الرياضيات</option>
-                      <option value="العلوم">العلوم</option>
-                      <option value="الدراسات الاجتماعية">الدراسات الاجتماعية</option>
-                      <option value="المهارات الرقمية">المهارات الرقمية</option>
-                      <option value="المهارات الحياتية والأسرية">المهارات الحياتية والأسرية</option>
-                      <option value="التربية الفنية">التربية الفنية</option>
-                      <option value="التربية البدنية">التربية البدنية</option>
-                      <option value="__other__">مادة أخرى…</option>
+                      <option value="رياضيات">رياضيات</option>
+                      <option value="علوم">علوم</option>
+                      <option value="لغة عربية">لغة عربية</option>
+                      <option value="إنجليزي">إنجليزي</option>
                     </select>
                   </label>
                   <label class="field" for="observationPeriod">
@@ -449,10 +441,6 @@
                       <option value="الثانية">الثانية</option>
                       <option value="الثالثة">الثالثة</option>
                     </select>
-                  </label>
-                  <label class="field field--other" id="observationOtherField" for="observationOtherSubject" hidden>
-                    <span>اسم المادة</span>
-                    <input type="text" id="observationOtherSubject" name="otherSubject" placeholder="اكتب اسم المادة…" maxlength="60" autocomplete="off">
                   </label>
                 </div>
 
@@ -470,7 +458,7 @@
                   <button class="btn btn--soft btn--report btn--report-print" id="observationPrintBtn" type="button" disabled>
                     <span class="btn__spinner" aria-hidden="true"></span>
                     <svg class="icon btn__idle-icon" aria-hidden="true"><use href="#i-printer"></use></svg>
-                    <span id="observationPrintText">طباعة جميع كشوف صفوف المرحلة</span>
+                    <span id="observationPrintText">طباعة جميع كشوف المراحل</span>
                   </button>
                 </div>
                 <p class="report-button-note" id="observationButtonNote">اختر المادة أولًا لتفعيل التنزيل والطباعة.</p>
