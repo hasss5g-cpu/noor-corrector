@@ -26,8 +26,8 @@ const EN_TEMPLATE_X_OFFSET = (27 * PAGE.width) / TEMPLATE_WIDTH;
 const EN_TEMPLATE_Y_OFFSET = (-30 * PAGE.height) / TEMPLATE_HEIGHT;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.28.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.28.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.29.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.29.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
