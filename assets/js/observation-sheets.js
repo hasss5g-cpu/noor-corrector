@@ -7,7 +7,7 @@
  * No student data leaves the browser.
  */
 
-import { EDUCATION_ADMINISTRATION, EDUCATION_UNIT } from "./engine.js?v=1.18.0";
+import { EDUCATION_ADMINISTRATION, EDUCATION_UNIT } from "./engine.js?v=1.19.0";
 
 export const REPORT_PAGE = Object.freeze({
   width: 794,
@@ -693,7 +693,7 @@ export async function createRollCallPdf(options) {
   });
   const first = pages[0];
   pdf.setProperties({
-    title: `كشف المناداة - ${first.group.classLabel} - ${options.subject}`,
+    title: `كشف المناداة - ${first.group.classLabel} - ${options.subjectLabel || options.subject}`,
     subject: `كشوف المناداة للعام الدراسي ${options.academicYear}هـ`,
     author: "مساند ريمارك omr",
     creator: "مساند ريمارك omr — مولّد كشوف المناداة",
@@ -726,6 +726,7 @@ export async function createRollCallPdf(options) {
  * @param {Array} options.groups Groups returned by observationGroupsFor()
  * @param {string} options.schoolName
  * @param {string} options.subject
+ * @param {string} [options.subjectLabel] Display name for metadata when the printed subject is left blank
  * @param {string} options.period
  * @param {number} options.academicYear
  * @param {HTMLImageElement} options.logo Loaded ministry logo image
@@ -746,7 +747,7 @@ export async function createObservationPdf(options) {
   });
   const first = pages[0];
   pdf.setProperties({
-    title: `كشف الرصد - ${first.group.classLabel} - ${options.subject}`,
+    title: `كشف الرصد - ${first.group.classLabel} - ${options.subjectLabel || options.subject}`,
     subject: `كشف الرصد للعام الدراسي ${options.academicYear}هـ`,
     author: "مساند ريمارك omr",
     creator: "مساند ريمارك omr — مولّد كشوف الرصد",
@@ -802,7 +803,8 @@ export async function createObservationPrintDocument(options) {
   canvas.width = 1;
   canvas.height = 1;
 
-  const title = `طباعة كشوف الرصد - ${options.stageName || ""} - ${options.subject || ""}`;
+  const subjectLabel = options.subjectLabel || options.subject || "";
+  const title = `طباعة كشوف الرصد - ${options.stageName || ""} - ${subjectLabel}`;
   const pageImages = images
     .map(
       (source, index) =>
@@ -827,7 +829,7 @@ export async function createObservationPrintDocument(options) {
     "</style>",
     "</head>",
     "<body>",
-    `<main class="print-sheets" aria-label="كشوف الرصد — ${escapePrintText(options.stageName || "")} — ${escapePrintText(options.subject || "")}">${pageImages}</main>`,
+    `<main class="print-sheets" aria-label="كشوف الرصد — ${escapePrintText(options.stageName || "")} — ${escapePrintText(subjectLabel)}">${pageImages}</main>`,
     "</body>",
     "</html>",
   ].join("");

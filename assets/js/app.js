@@ -20,7 +20,7 @@ import {
   rollCallFileName,
   seatNumberSequence,
   stageOutputFileName,
-} from "./engine.js?v=1.18.0";
+} from "./engine.js?v=1.19.0";
 import {
   createObservationPdf,
   createObservationPrintDocument,
@@ -29,13 +29,13 @@ import {
   ensureObservationFonts,
   loadImageAsset,
   paginateObservationGroups,
-} from "./observation-sheets.js?v=1.18.0";
+} from "./observation-sheets.js?v=1.19.0";
 import {
   ANSWER_SHEET_DEFAULTS,
   answerSheetFileName,
   createAnswerSheetPdf,
   normalizeAnswerSheetCounts,
-} from "./answer-sheets.js?v=1.18.0";
+} from "./answer-sheets.js?v=1.19.0";
 import {
   clearSavedWorkspace,
   loadSavedWorkspaceFile,
@@ -46,7 +46,7 @@ import {
   writeSavedSeatMode,
   writeSavedStageSeatStarts,
   writeSavedSeatStart,
-} from "./browser-storage.js?v=1.18.0";
+} from "./browser-storage.js?v=1.19.0";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -54,6 +54,10 @@ const OBSERVATION_LOGO_URL = new URL("./assets/img/moe-logo.png", window.locatio
 const OBSERVATION_PREVIEW_SCALE = 1.5;
 const NUMBER_FORMAT = new Intl.NumberFormat("ar-SA-u-nu-latn");
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const MANUAL_SUBJECT_VALUE = "__manual__";
+const MANUAL_SUBJECT_LABEL = "تترك للتعبئة اليدوية";
+const MANUAL_SUBJECT_FILE_LABEL = "تعبئة يدوية";
+const MANUAL_SUBJECT_DOTS = "................";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -1141,7 +1145,7 @@ function buildPreviewDocument(
   stageSeatStarts = null,
 ) {
   const seatNumbers = seatNumberSequence(analysis.records, seatStart, seatMode, stageSeatStarts);
-  const previewStyles = new URL("./assets/css/preview.css?v=1.18.0", window.location.href).href;
+  const previewStyles = new URL("./assets/css/preview.css?v=1.19.0", window.location.href).href;
   const logoSvg = [
     '<svg viewBox="0 0 48 48" role="img" aria-hidden="true">',
     '<rect width="48" height="48" rx="14" fill="#ddf29a"/>',
@@ -1581,6 +1585,18 @@ function observationSubjectValue() {
   return els.observationSubject.value;
 }
 
+function observationSubjectDocumentValue(subject) {
+  return subject === MANUAL_SUBJECT_VALUE ? MANUAL_SUBJECT_DOTS : subject;
+}
+
+function observationSubjectName(subject) {
+  return subject === MANUAL_SUBJECT_VALUE ? MANUAL_SUBJECT_LABEL : subject;
+}
+
+function observationSubjectFileNameValue(subject) {
+  return subject === MANUAL_SUBJECT_VALUE ? MANUAL_SUBJECT_FILE_LABEL : subject;
+}
+
 function getObservationSelection() {
   const classNumber = els.observationClass.value;
   const stageName = els.observationStage.value;
@@ -1738,7 +1754,7 @@ function refreshObservationPreviewAndButton() {
     const first = pages[0];
     drawObservationPage(els.observationPreview, first, {
       schoolName: state.analysis.meta.schoolName,
-      subject: selection.subject || "................",
+      subject: observationSubjectDocumentValue(selection.subject) || MANUAL_SUBJECT_DOTS,
       period: selection.period,
       academicYear: year,
       logo: state.reportLogo,
@@ -1746,7 +1762,7 @@ function refreshObservationPreviewAndButton() {
     });
     els.observationPreview.setAttribute(
       "aria-label",
-      `معاينة كشف الرصد — ${first.group.classLabel}${selection.subject ? ` — ${selection.subject}` : ""}`,
+      `معاينة كشف الرصد — ${first.group.classLabel}${selection.subject ? ` — ${observationSubjectName(selection.subject)}` : ""}`,
     );
     const totalSelected = groups.reduce((sum, group) => sum + group.students.length, 0);
     els.observationPreviewMeta.textContent = selection.allClasses || selection.allStages
@@ -1856,14 +1872,15 @@ async function handleObservationDownload(event) {
       stageName: selection.stageName,
       classLabel: groups[0].classLabel,
       classNumber: selection.classNumber,
-      subject: selection.subject,
+      subject: observationSubjectFileNameValue(selection.subject),
       allClasses: selection.allClasses,
       allStages: selection.allStages,
     });
     const blob = await createObservationPdf({
       groups,
       schoolName: state.analysis.meta.schoolName,
-      subject: selection.subject,
+      subject: observationSubjectDocumentValue(selection.subject),
+      subjectLabel: observationSubjectName(selection.subject),
       period: selection.period,
       academicYear,
       logo,
@@ -1965,14 +1982,15 @@ async function handleRollCallDownload() {
       stageName: selection.stageName,
       classLabel: groups[0].classLabel,
       classNumber: selection.classNumber,
-      subject: selection.subject,
+      subject: observationSubjectFileNameValue(selection.subject),
       allClasses: selection.allClasses,
       allStages: selection.allStages,
     });
     const blob = await createRollCallPdf({
       groups: rollCallGroups,
       schoolName: state.analysis.meta.schoolName,
-      subject: selection.subject,
+      subject: observationSubjectDocumentValue(selection.subject),
+      subjectLabel: observationSubjectName(selection.subject),
       period: selection.period,
       academicYear,
       logo,
@@ -2104,7 +2122,8 @@ async function handleObservationPrint() {
       groups,
       stageName: scopeLabel,
       schoolName: state.analysis.meta.schoolName,
-      subject: selection.subject,
+      subject: observationSubjectDocumentValue(selection.subject),
+      subjectLabel: observationSubjectName(selection.subject),
       period: selection.period,
       academicYear,
       logo,
@@ -2123,7 +2142,7 @@ async function handleObservationPrint() {
     els.reportResultTitle.textContent = "تم تجهيز نسخة الطباعة";
     els.reportResultMeta.textContent = `${formatNumber(groups.length)} ${
       groups.length === 1 ? "كشف" : "كشوف"
-    } · ${scopeLabel} · ${selection.subject} · ${studentCountPhrase(totalStudents)} · ${pagesCountPhrase(pages.length)}`;
+    } · ${scopeLabel} · ${observationSubjectName(selection.subject)} · ${studentCountPhrase(totalStudents)} · ${pagesCountPhrase(pages.length)}`;
     els.reportResult.hidden = false;
 
     printWindow.focus();
