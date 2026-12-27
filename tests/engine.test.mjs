@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import {
   DEFAULT_SEAT_MODE,
@@ -39,11 +40,8 @@ import {
   signatureDotCenters,
 } from "../assets/js/observation-sheets.js";
 import {
-  ANSWER_SHEET_DEFAULTS,
-  ANSWER_SHEET_LIMITS,
   answerSheetFileName,
   code39Bits,
-  normalizeAnswerSheetCounts,
 } from "../assets/js/answer-sheets.js";
 
 const require = createRequire(import.meta.url);
@@ -775,37 +773,7 @@ test("signature lines use exactly 25 dots after each role and before التوق�
   }
 });
 
-test("answer-sheet defaults, count validation, and file names match both templates", () => {
-  assert.deepEqual(ANSWER_SHEET_DEFAULTS, {
-    ar: { mcq: 30, essay: 1, trueFalse: 20, matching: 10 },
-    en: { mcq: 30, essay: 1, trueFalse: 10, matching: 10 },
-  });
-  assert.deepEqual(ANSWER_SHEET_LIMITS, {
-    mcq: { min: 1, max: 30 },
-    essay: { min: 1, max: 10 },
-    trueFalse: { min: 1, max: 20 },
-    matching: { min: 1, max: 20 },
-  });
-  assert.deepEqual(
-    normalizeAnswerSheetCounts({ mcq: "20", essay: "3", trueFalse: "15", matching: "8" }, "ar"),
-    { mcq: 20, essay: 3, trueFalse: 15, matching: 8 },
-  );
-  assert.throws(
-    () => normalizeAnswerSheetCounts({ mcq: "30", essay: "1.5", trueFalse: "20", matching: "10" }, "ar"),
-    /السؤال المقالي/,
-  );
-  assert.throws(
-    () => normalizeAnswerSheetCounts({ mcq: "30", essay: "1", trueFalse: "21", matching: "10" }, "ar"),
-    /السؤال صح وخطأ/,
-  );
-  assert.throws(
-    () => normalizeAnswerSheetCounts({ mcq: "30", essay: "1", trueFalse: "10", matching: "0" }, "en"),
-    /المزاوجة/,
-  );
-  assert.throws(
-    () => normalizeAnswerSheetCounts({ mcq: "31", essay: "1", trueFalse: "10", matching: "10" }, "en"),
-    /الاختيار من متعدد/,
-  );
+test("answer-sheet file names match both template editions and the new 1448 template assets exist", () => {
   assert.equal(
     answerSheetFileName({ version: "ar", stageName: "أول متوسط", subject: "رياضيات" }),
     "أوراق إجابات الطلاب - أول متوسط - رياضيات.pdf",
@@ -814,6 +782,8 @@ test("answer-sheet defaults, count validation, and file names match both templat
     answerSheetFileName({ version: "en", stageName: "ثاني متوسط", subject: "إنجليزي" }),
     "أوراق إجابات الطلاب - ثاني متوسط - إنجليزي - النسخة الإنجليزية.pdf",
   );
+  assert.ok(existsSync(new URL("../assets/img/answer-sheets/template-all-1448.png", import.meta.url)));
+  assert.ok(existsSync(new URL("../assets/img/answer-sheets/template-en-1448.png", import.meta.url)));
 });
 
 test("Code 39 barcode bits include start/stop delimiters and preserve every digit", () => {

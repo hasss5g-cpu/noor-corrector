@@ -5357,29 +5357,6 @@ button:focus-visible {
   accent-color: var(--pine-600);
 }
 
-.answer-counts {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 16px;
-}
-
-.answer-counts .field {
-  gap: 7px;
-  font-size: 11px;
-}
-
-.answer-counts .field > span {
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  line-height: 1.6;
-}
-
-.answer-counts input {
-  font-size: 15px;
-  font-weight: 600;
-  text-align: center;
-}
-
 .answer-dialog__note {
   margin-top: 12px;
   color: var(--muted);

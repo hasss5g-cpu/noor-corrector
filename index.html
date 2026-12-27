@@ -35,7 +35,7 @@
   <link rel="preload" href="./assets/fonts/alexandria-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/plex-arabic-600.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./assets/css/styles.css?v=1.19.0">
+  <link rel="stylesheet" href="./assets/css/styles.css?v=1.20.0">
 </head>
 <body>
   <a class="skip-link" href="#main">تخطَّ إلى المحتوى الرئيسي</a>
@@ -531,7 +531,7 @@
           <div class="answer-sheet-launcher__copy">
             <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> أوراق إجابات الطلاب</p>
             <h3>ورقة إجابة PDF باسم كل طالب</h3>
-            <p>اختر المرحلة والمادة وعدد الفقرات، وسيُنزّل ملف PDF فيه ورقة OMR مستقلة لكل طالب باسمه ورقمه وباركوده — واسم المدرسة من الورقة الأولى، بنفس القالب والخطوط وأحجام الفقاعات.</p>
+            <p>اختر المرحلة والمادة وأحد نموذجي 1448هـ الجديدين (جميع المواد أو الإنجليزي)، وسيُنزّل ملف PDF فيه ورقة OMR مستقلة لكل طالب باسمه ورقمه وباركوده — واسم المدرسة من الورقة الأولى.</p>
           </div>
           <button class="btn btn--soft" id="answerSheetOpenBtn" type="button" aria-haspopup="dialog" aria-controls="answerSheetDialog">
             <svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg>
@@ -546,7 +546,7 @@
   <footer class="site-footer site-footer--simple">
     <div class="container site-footer__simple">
       <span>© <span id="year">2026</span> مساند ريمارك omr — أداة مستقلة غير تابعة لوزارة التعليم أو نظام نور أو ريمارك.</span>
-      <span><a href="https://github.com/hasss5g-cpu/noor-corrector" target="_blank" rel="noopener noreferrer">المصدر على GitHub</a> · يعمل محليًا بالكامل · الإصدار 1.19.0</span>
+      <span><a href="https://github.com/hasss5g-cpu/noor-corrector" target="_blank" rel="noopener noreferrer">المصدر على GitHub</a> · يعمل محليًا بالكامل · الإصدار 1.20.0</span>
     </div>
   </footer>
 
@@ -561,7 +561,7 @@
           <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
         </button>
       </div>
-      <p class="answer-dialog__lead">اختر المرحلة والمادة أولًا، ثم نسخة النموذج وعدد الفقرات. يُنزّل ملف PDF واحد بكل طلاب المرحلة المختارة، لكل طالب صفحة باسمه ورقم طالبه وباركوده، واسم المدرسة من الورقة الأولى.</p>
+      <p class="answer-dialog__lead">اختر المرحلة والمادة، ثم اختر أحد نموذجي 1448هـ الجديدين. يُنزّل ملف PDF واحد بكل طلاب المرحلة المختارة، لكل طالب ورقة باسمه ورقم طالبه وباركوده، واسم المدرسة من الورقة الأولى.</p>
 
       <div class="observation-fields answer-target-fields">
         <label class="field" for="answerSheetStage">
@@ -583,37 +583,18 @@
       </div>
 
       <fieldset class="answer-version">
-        <legend>نسخة ورقة الإجابة</legend>
+        <legend>نموذج ورقة الإجابة</legend>
         <label class="answer-version__option">
           <input id="answerVersionAr" type="radio" name="answerVersion" value="ar" checked>
-          <span>عربي</span>
+          <span>جميع المواد 1448هـ</span>
         </label>
         <label class="answer-version__option">
           <input id="answerVersionEn" type="radio" name="answerVersion" value="en">
-          <span>إنجليزي</span>
+          <span>إنجليزي 1448ف1</span>
         </label>
       </fieldset>
 
-      <div class="observation-fields answer-counts">
-        <label class="field" for="answerMcqCount">
-          <span>عدد فقرات الاختيار من متعدد <small>1–30</small></span>
-          <input id="answerMcqCount" name="mcq" type="number" inputmode="numeric" min="1" max="30" step="1" value="30" required>
-        </label>
-        <label class="field" for="answerEssayCount">
-          <span>عدد فقرات السؤال المقالي <small>1–10</small></span>
-          <input id="answerEssayCount" name="essay" type="number" inputmode="numeric" min="1" max="10" step="1" value="1" required>
-        </label>
-        <label class="field" for="answerTrueFalseCount">
-          <span>عدد فقرات السؤال صح وخطأ <small>1–20</small></span>
-          <input id="answerTrueFalseCount" name="trueFalse" type="number" inputmode="numeric" min="1" max="20" step="1" value="20" required>
-        </label>
-        <label class="field" for="answerMatchingCount">
-          <span>عدد فقرات سؤال المزاوجة <small>1–20</small></span>
-          <input id="answerMatchingCount" name="matching" type="number" inputmode="numeric" min="1" max="20" step="1" value="10" required>
-        </label>
-      </div>
-
-      <p class="answer-dialog__note">تُولَّد ورقة مستقلة لكل طالب في جميع فصول المرحلة المختارة. القيم الافتراضية مأخوذة من القالب، وتعديل الأعداد لا يغيّر حجم الخطوط أو الفقاعات.</p>
+      <p class="answer-dialog__note">النموذجان ثابتا الأسئلة كما وردا في الملفين: «جميع المواد 1448هـ» يضم 40 اختيارًا من متعدد، و10 صح/خطأ، و6 مزاوجة، وسؤالًا مقاليًا. «إنجليزي 1448ف1» يضم Q1 Comprehension وQ2 Grammar وQ3 Vocabulary وQ4 Spelling وQ5 Writing. تُولَّد ورقة مستقلة لكل طالب في جميع فصول المرحلة المختارة.</p>
       <p class="answer-dialog__error" id="answerSheetError" role="alert" hidden></p>
 
       <div class="answer-dialog__actions">
@@ -634,6 +615,6 @@
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/exceljs.min.js"></script>
   <script src="./vendor/jspdf.umd.min.js"></script>
-  <script type="module" src="./assets/js/app.js?v=1.19.0"></script>
+  <script type="module" src="./assets/js/app.js?v=1.20.0"></script>
 </body>
 </html>

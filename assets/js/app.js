@@ -20,7 +20,7 @@ import {
   rollCallFileName,
   seatNumberSequence,
   stageOutputFileName,
-} from "./engine.js?v=1.19.0";
+} from "./engine.js?v=1.20.0";
 import {
   createObservationPdf,
   createObservationPrintDocument,
@@ -29,13 +29,11 @@ import {
   ensureObservationFonts,
   loadImageAsset,
   paginateObservationGroups,
-} from "./observation-sheets.js?v=1.19.0";
+} from "./observation-sheets.js?v=1.20.0";
 import {
-  ANSWER_SHEET_DEFAULTS,
   answerSheetFileName,
   createAnswerSheetPdf,
-  normalizeAnswerSheetCounts,
-} from "./answer-sheets.js?v=1.19.0";
+} from "./answer-sheets.js?v=1.20.0";
 import {
   clearSavedWorkspace,
   loadSavedWorkspaceFile,
@@ -46,7 +44,7 @@ import {
   writeSavedSeatMode,
   writeSavedStageSeatStarts,
   writeSavedSeatStart,
-} from "./browser-storage.js?v=1.19.0";
+} from "./browser-storage.js?v=1.20.0";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -171,10 +169,6 @@ const els = {
   answerVersionEn: $("#answerVersionEn"),
   answerSheetStage: $("#answerSheetStage"),
   answerSheetSubject: $("#answerSheetSubject"),
-  answerMcqCount: $("#answerMcqCount"),
-  answerEssayCount: $("#answerEssayCount"),
-  answerTrueFalseCount: $("#answerTrueFalseCount"),
-  answerMatchingCount: $("#answerMatchingCount"),
 };
 
 const SEAT_STAGE_START_FIELDS = STAGE_ORDER.map((stageName) => ({
@@ -1145,7 +1139,7 @@ function buildPreviewDocument(
   stageSeatStarts = null,
 ) {
   const seatNumbers = seatNumberSequence(analysis.records, seatStart, seatMode, stageSeatStarts);
-  const previewStyles = new URL("./assets/css/preview.css?v=1.19.0", window.location.href).href;
+  const previewStyles = new URL("./assets/css/preview.css?v=1.20.0", window.location.href).href;
   const logoSvg = [
     '<svg viewBox="0 0 48 48" role="img" aria-hidden="true">',
     '<rect width="48" height="48" rx="14" fill="#ddf29a"/>',
@@ -2182,14 +2176,6 @@ function answerSheetVersion() {
   return els.answerVersionEn.checked ? "en" : "ar";
 }
 
-function applyAnswerSheetDefaults(version = answerSheetVersion()) {
-  const defaults = ANSWER_SHEET_DEFAULTS[version];
-  els.answerMcqCount.value = String(defaults.mcq);
-  els.answerEssayCount.value = String(defaults.essay);
-  els.answerTrueFalseCount.value = String(defaults.trueFalse);
-  els.answerMatchingCount.value = String(defaults.matching);
-}
-
 function clearAnswerSheetError() {
   els.answerSheetError.hidden = true;
   els.answerSheetError.textContent = "";
@@ -2246,17 +2232,11 @@ function openAnswerSheetDialog() {
     announce("لا يتوفر اسم المدرسة في الورقة الأولى.");
     return;
   }
-  if (!readSeatNumbering()) {
-    refreshPreviewSeatNumbers();
-    showToast(els.seatStartError.textContent, 4200);
-    focusSeatStartField();
-    return;
-  }
   populateAnswerSheetTargets();
   clearAnswerSheetError();
   if (!els.answerSheetDialog.open) els.answerSheetDialog.showModal();
   window.requestAnimationFrame(() => {
-    const first = els.answerSheetStage.value ? els.answerEssayCount : els.answerSheetStage;
+    const first = els.answerSheetStage.value ? els.answerVersionAr : els.answerSheetStage;
     first.focus({ preventScroll: true });
   });
 }
@@ -2278,12 +2258,6 @@ async function handleAnswerSheetSubmit(event) {
     showAnswerSheetError("اسم المدرسة غير موجود في الورقة الأولى؛ تعذّر تجهيز أوراق الإجابات.");
     return;
   }
-  const numbering = readSeatNumbering();
-  if (!numbering) {
-    showAnswerSheetError(els.seatStartError.textContent || "صحّح بداية رقم الجلوس أولًا.");
-    return;
-  }
-
   const version = answerSheetVersion();
   const stageName = els.answerSheetStage.value;
   const subject = els.answerSheetSubject.value;
@@ -2297,38 +2271,12 @@ async function handleAnswerSheetSubmit(event) {
     els.answerSheetSubject.focus();
     return;
   }
-  let counts;
-  try {
-    counts = normalizeAnswerSheetCounts(
-      {
-        mcq: els.answerMcqCount.value,
-        essay: els.answerEssayCount.value,
-        trueFalse: els.answerTrueFalseCount.value,
-        matching: els.answerMatchingCount.value,
-      },
-      version,
-    );
-  } catch (error) {
-    showAnswerSheetError(error.message);
-    return;
-  }
-
   const groups = observationGroupsFor(state.analysis.records, { stageName, classNumber: "__all__" });
   const students = groups.flatMap((group) => group.students);
   if (!students.length) {
     showAnswerSheetError("لا يوجد طلاب في المرحلة المختارة.");
     return;
   }
-  const seatNumbers = seatNumberSequence(
-    state.analysis.records,
-    numbering.seatStart,
-    numbering.seatMode,
-    numbering.stageSeatStarts,
-  );
-  const answerStudents = students.map((student) => ({
-    ...student,
-    seatNumber: seatNumbers[state.analysis.records.indexOf(student)],
-  }));
   const jsPDFClass = window.jspdf?.jsPDF;
   if (!jsPDFClass) {
     showAnswerSheetError("تعذّر تحميل مولّد ملفات PDF. أعد تحميل الصفحة ثم حاول مرة أخرى.");
@@ -2342,10 +2290,6 @@ async function handleAnswerSheetSubmit(event) {
     els.answerVersionEn,
     els.answerSheetStage,
     els.answerSheetSubject,
-    els.answerMcqCount,
-    els.answerEssayCount,
-    els.answerTrueFalseCount,
-    els.answerMatchingCount,
     els.answerSheetCloseBtn,
     els.answerSheetCancelBtn,
     els.answerSheetGenerateBtn,
@@ -2353,14 +2297,13 @@ async function handleAnswerSheetSubmit(event) {
   for (const control of controls) control.disabled = true;
   els.answerSheetGenerateBtn.classList.add("is-busy");
   els.answerSheetGenerateText.textContent = "جارٍ تجهيز أوراق الطلاب…";
-  announce(`جارٍ تجهيز أوراق إجابات ${formatNumber(answerStudents.length)} طالبًا في ${stageName}.`);
+  announce(`جارٍ تجهيز أوراق إجابات ${formatNumber(students.length)} طالبًا في ${stageName}.`);
   await nextPaint();
 
   try {
     const result = await createAnswerSheetPdf({
       version,
-      counts,
-      students: answerStudents,
+      students,
       stageName,
       subject,
       schoolName,
@@ -2490,7 +2433,6 @@ function boot() {
   const onAnswerVersionChange = () => {
     if (state.answerSheetBusy) return;
     clearAnswerSheetError();
-    applyAnswerSheetDefaults(answerSheetVersion());
   };
   els.answerVersionAr.addEventListener("change", onAnswerVersionChange);
   els.answerVersionEn.addEventListener("change", onAnswerVersionChange);
