@@ -21,7 +21,7 @@ import {
   rollCallFileName,
   seatNumberSequence,
   stageOutputFileName,
-} from "./engine.js?v=1.26.0";
+} from "./engine.js?v=1.27.0";
 import {
   createObservationPdf,
   createObservationPrintDocument,
@@ -30,12 +30,12 @@ import {
   ensureObservationFonts,
   loadImageAsset,
   paginateObservationGroups,
-} from "./observation-sheets.js?v=1.26.0";
+} from "./observation-sheets.js?v=1.27.0";
 import {
   answerSheetFileName,
   answerSheetVersionForSubject,
   createAnswerSheetPdf,
-} from "./answer-sheets.js?v=1.26.0";
+} from "./answer-sheets.js?v=1.27.0";
 import {
   clearSavedWorkspace,
   hasCurrentSeatPreferences,
@@ -49,7 +49,7 @@ import {
   writeSavedSeatMode,
   writeSavedStageSeatStarts,
   writeSavedSeatStart,
-} from "./browser-storage.js?v=1.26.0";
+} from "./browser-storage.js?v=1.27.0";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -1146,7 +1146,7 @@ function buildPreviewDocument(
   stageSeatStarts = null,
 ) {
   const seatNumbers = seatNumberSequence(analysis.records, seatStart, seatMode, stageSeatStarts);
-  const previewStyles = new URL("./assets/css/preview.css?v=1.26.0", window.location.href).href;
+  const previewStyles = new URL("./assets/css/preview.css?v=1.27.0", window.location.href).href;
   const logoSvg = [
     '<svg viewBox="0 0 48 48" role="img" aria-hidden="true">',
     '<rect width="48" height="48" rx="14" fill="#ddf29a"/>',
