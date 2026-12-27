@@ -35,7 +35,7 @@
   <link rel="preload" href="./assets/fonts/alexandria-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/plex-arabic-600.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./assets/css/styles.css?v=1.17.0">
+  <link rel="stylesheet" href="./assets/css/styles.css?v=1.18.0">
 </head>
 <body>
   <a class="skip-link" href="#main">تخطَّ إلى المحتوى الرئيسي</a>
@@ -327,19 +327,34 @@
                 <div class="generate-card__action">
                   <fieldset class="seat-mode">
                     <legend>طريقة ترقيم أرقام الجلوس</legend>
-                    <label class="seat-mode__option" title="يبدأ ترقيم كل مرحلة من الرقم المكتوب في «بداية رقم الجلوس من».">
+                    <label class="seat-mode__option" title="تظهر ثلاثة حقول مستقلة لتحديد بداية رقم الجلوس لكل مرحلة.">
                       <input id="seatModePerStage" type="radio" name="seatMode" value="perStage">
-                      <span>كل مرحلة تبدأ برقم جديد</span>
+                      <span>كل مرحلة تبدأ برقم مستقل</span>
                     </label>
                     <label class="seat-mode__option" title="يستمر الترقيم من المرحلة الأولى إلى آخر مرحلة في المدرسة.">
                       <input id="seatModeContinuous" type="radio" name="seatMode" value="continuous" checked>
                       <span>رقم متسلسل لكل المدرسة</span>
                     </label>
                   </fieldset>
-                  <label class="seat-start" for="seatStartInput">
+                  <label class="seat-start" id="seatStartField" for="seatStartInput">
                     <span>بداية رقم الجلوس من</span>
                     <input id="seatStartInput" type="number" inputmode="numeric" min="1" max="999999" step="1" value="1" autocomplete="off" aria-describedby="seatStartError">
                   </label>
+                  <div class="seat-stages" id="seatStageStarts" hidden>
+                    <p class="seat-stages__title">بداية رقم الجلوس لكل مرحلة</p>
+                    <label class="seat-stage-start" for="seatStageStartFirst">
+                      <span>أول متوسط</span>
+                      <input id="seatStageStartFirst" data-stage="أول متوسط" type="number" inputmode="numeric" min="1" max="999999" step="1" value="1" autocomplete="off" aria-describedby="seatStartError">
+                    </label>
+                    <label class="seat-stage-start" for="seatStageStartSecond">
+                      <span>ثاني متوسط</span>
+                      <input id="seatStageStartSecond" data-stage="ثاني متوسط" type="number" inputmode="numeric" min="1" max="999999" step="1" value="1" autocomplete="off" aria-describedby="seatStartError">
+                    </label>
+                    <label class="seat-stage-start" for="seatStageStartThird">
+                      <span>ثالث متوسط</span>
+                      <input id="seatStageStartThird" data-stage="ثالث متوسط" type="number" inputmode="numeric" min="1" max="999999" step="1" value="1" autocomplete="off" aria-describedby="seatStartError">
+                    </label>
+                  </div>
                   <p class="seat-start__error" id="seatStartError" role="alert" hidden></p>
                   <button class="btn btn--lime btn--generate" id="generateBtn" type="button">
                     <span class="btn__spinner" aria-hidden="true"></span>
@@ -530,7 +545,7 @@
   <footer class="site-footer site-footer--simple">
     <div class="container site-footer__simple">
       <span>© <span id="year">2026</span> مساند ريمارك omr — أداة مستقلة غير تابعة لوزارة التعليم أو نظام نور أو ريمارك.</span>
-      <span><a href="https://github.com/hasss5g-cpu/noor-corrector" target="_blank" rel="noopener noreferrer">المصدر على GitHub</a> · يعمل محليًا بالكامل · الإصدار 1.17.0</span>
+      <span><a href="https://github.com/hasss5g-cpu/noor-corrector" target="_blank" rel="noopener noreferrer">المصدر على GitHub</a> · يعمل محليًا بالكامل · الإصدار 1.18.0</span>
     </div>
   </footer>
 
@@ -618,6 +633,6 @@
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/exceljs.min.js"></script>
   <script src="./vendor/jspdf.umd.min.js"></script>
-  <script type="module" src="./assets/js/app.js?v=1.17.0"></script>
+  <script type="module" src="./assets/js/app.js?v=1.18.0"></script>
 </body>
 </html>

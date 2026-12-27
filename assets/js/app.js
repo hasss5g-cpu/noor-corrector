@@ -20,7 +20,7 @@ import {
   rollCallFileName,
   seatNumberSequence,
   stageOutputFileName,
-} from "./engine.js?v=1.17.0";
+} from "./engine.js?v=1.18.0";
 import {
   createObservationPdf,
   createObservationPrintDocument,
@@ -29,22 +29,24 @@ import {
   ensureObservationFonts,
   loadImageAsset,
   paginateObservationGroups,
-} from "./observation-sheets.js?v=1.17.0";
+} from "./observation-sheets.js?v=1.18.0";
 import {
   ANSWER_SHEET_DEFAULTS,
   answerSheetFileName,
   createAnswerSheetPdf,
   normalizeAnswerSheetCounts,
-} from "./answer-sheets.js?v=1.17.0";
+} from "./answer-sheets.js?v=1.18.0";
 import {
   clearSavedWorkspace,
   loadSavedWorkspaceFile,
   readSavedSeatMode,
+  readSavedStageSeatStarts,
   readSavedSeatStart,
   saveWorkspaceFile,
   writeSavedSeatMode,
+  writeSavedStageSeatStarts,
   writeSavedSeatStart,
-} from "./browser-storage.js?v=1.17.0";
+} from "./browser-storage.js?v=1.18.0";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -101,6 +103,11 @@ const els = {
   previewTable: $(".preview-table"),
   previewSearch: $("#previewSearch"),
   seatStartInput: $("#seatStartInput"),
+  seatStartField: $("#seatStartField"),
+  seatStageStarts: $("#seatStageStarts"),
+  seatStageStartFirst: $("#seatStageStartFirst"),
+  seatStageStartSecond: $("#seatStageStartSecond"),
+  seatStageStartThird: $("#seatStageStartThird"),
   seatStartError: $("#seatStartError"),
   seatModePerStage: $("#seatModePerStage"),
   seatModeContinuous: $("#seatModeContinuous"),
@@ -166,6 +173,15 @@ const els = {
   answerMatchingCount: $("#answerMatchingCount"),
 };
 
+const SEAT_STAGE_START_FIELDS = STAGE_ORDER.map((stageName) => ({
+  stageName,
+  input: {
+    "أول متوسط": els.seatStageStartFirst,
+    "ثاني متوسط": els.seatStageStartSecond,
+    "ثالث متوسط": els.seatStageStartThird,
+  }[stageName],
+}));
+
 const DEFAULT_DROP = {
   title: els.dropTitle.textContent,
   subtitle: els.dropSubtitle.innerHTML,
@@ -180,6 +196,8 @@ const state = {
   generated: null,
   previewRows: [],
   seatStart: 1,
+  seatStageStarts: Object.fromEntries(STAGE_ORDER.map((stageName) => [stageName, DEFAULT_SEAT_START])),
+  seatStageStartsCustomized: false,
   seatMode: "continuous",
   objectUrls: new Set(),
   dragDepth: 0,
@@ -363,7 +381,9 @@ function enterUploadAttempt() {
   els.generateAllStagesBtn.disabled = false;
   els.generateAllStagesText.textContent = "توليد قاعدة لكل المرحلة";
   els.previewSearch.value = "";
+  clearSeatStartError();
   setSeatStartValue(DEFAULT_SEAT_START);
+  setSeatStageStartsValue(defaultStageSeatStarts(DEFAULT_SEAT_START));
   setSeatModeValue(DEFAULT_SEAT_MODE);
   els.previewBody.replaceChildren();
   hideErrorBox();
@@ -576,8 +596,7 @@ function setStageDownloadButtonsDisabled(disabled) {
 function renderPreviewRows(records) {
   const fragment = document.createDocumentFragment();
   state.previewRows = [];
-  const seatNumbers =
-    state.seatStart === null ? [] : seatNumberSequence(records, state.seatStart, state.seatMode);
+  const seatNumbers = seatNumbersForRecords(records) ?? [];
 
   for (let index = 0; index < records.length; index += 1) {
     const record = records[index];
@@ -619,10 +638,7 @@ function renderPreviewRows(records) {
 
 function refreshPreviewSeatNumbers() {
   if (!state.analysis) return;
-  const numbers =
-    state.seatStart === null
-      ? null
-      : seatNumberSequence(state.analysis.records, state.seatStart, state.seatMode);
+  const numbers = seatNumbersForRecords(state.analysis.records);
   state.previewRows.forEach((row, index) => {
     const seatNumber = numbers ? numbers[index] : null;
     row.seatCell.textContent = seatNumber === null ? "—" : String(seatNumber);
@@ -631,6 +647,34 @@ function refreshPreviewSeatNumbers() {
     );
   });
   if (els.previewSearch.value.trim()) filterPreview();
+}
+
+function defaultStageSeatStarts(seatStart = DEFAULT_SEAT_START) {
+  return Object.fromEntries(STAGE_ORDER.map((stageName) => [stageName, seatStart]));
+}
+
+function clearSeatStartError() {
+  els.seatStartError.hidden = true;
+  els.seatStartError.textContent = "";
+  els.seatStartInput.removeAttribute("aria-invalid");
+  for (const { input } of SEAT_STAGE_START_FIELDS) input.removeAttribute("aria-invalid");
+}
+
+function syncSeatStartFieldsVisibility() {
+  els.seatStartField.hidden = state.seatMode === "perStage";
+  els.seatStageStarts.hidden = state.seatMode !== "perStage";
+}
+
+function setSeatStageStartsValue(values, { customized = false } = {}) {
+  const next = {};
+  for (const { stageName, input } of SEAT_STAGE_START_FIELDS) {
+    const value = values?.[stageName] ?? DEFAULT_SEAT_START;
+    next[stageName] = value;
+    input.value = String(value);
+    input.removeAttribute("aria-invalid");
+  }
+  state.seatStageStarts = next;
+  state.seatStageStartsCustomized = customized;
 }
 
 function readSeatStart() {
@@ -658,9 +702,35 @@ function setSeatStartValue(value) {
   els.seatStartError.textContent = "";
 }
 
+function readSeatStageStarts() {
+  const values = {};
+  const invalidStages = [];
+  for (const { stageName, input } of SEAT_STAGE_START_FIELDS) {
+    try {
+      values[stageName] = normalizeSeatStart(input.value);
+      input.removeAttribute("aria-invalid");
+    } catch {
+      input.setAttribute("aria-invalid", "true");
+      invalidStages.push(stageName);
+    }
+  }
+  if (invalidStages.length) {
+    state.seatStageStarts = null;
+    els.seatStartInput.removeAttribute("aria-invalid");
+    els.seatStartError.textContent = `بداية رقم الجلوس لـ«${invalidStages.join("، ")}» يجب أن تكون عددًا صحيحًا من 1 إلى ${MAX_SEAT_START}.`;
+    els.seatStartError.hidden = false;
+    return null;
+  }
+  state.seatStageStarts = values;
+  els.seatStartError.hidden = true;
+  els.seatStartError.textContent = "";
+  return values;
+}
+
 function readSeatMode() {
   const value = els.seatModePerStage.checked ? "perStage" : "continuous";
   state.seatMode = normalizeSeatMode(value);
+  syncSeatStartFieldsVisibility();
   return state.seatMode;
 }
 
@@ -669,6 +739,47 @@ function setSeatModeValue(value) {
   state.seatMode = mode;
   els.seatModePerStage.checked = mode === "perStage";
   els.seatModeContinuous.checked = mode === "continuous";
+  syncSeatStartFieldsVisibility();
+}
+
+function readSeatNumbering() {
+  clearSeatStartError();
+  const seatMode = readSeatMode();
+  if (seatMode === "continuous") {
+    const seatStart = readSeatStart();
+    if (seatStart === null) return null;
+    return { seatStart, seatMode, stageSeatStarts: state.seatStageStarts };
+  }
+  const stageSeatStarts = readSeatStageStarts();
+  if (!stageSeatStarts) return null;
+  return {
+    seatStart: state.seatStart ?? DEFAULT_SEAT_START,
+    seatMode,
+    stageSeatStarts,
+  };
+}
+
+function focusSeatStartField() {
+  const invalid = [els.seatStartInput, ...SEAT_STAGE_START_FIELDS.map(({ input }) => input)].find(
+    (input) => input.getAttribute("aria-invalid") === "true",
+  );
+  if (invalid) invalid.focus();
+  else if (state.seatMode === "perStage") els.seatStageStartFirst.focus();
+  else els.seatStartInput.focus();
+}
+
+function seatNumbersForRecords(records) {
+  if (state.seatMode === "perStage") {
+    if (!state.seatStageStarts) return null;
+    return seatNumberSequence(
+      records,
+      state.seatStart ?? DEFAULT_SEAT_START,
+      "perStage",
+      state.seatStageStarts,
+    );
+  }
+  if (state.seatStart === null) return null;
+  return seatNumberSequence(records, state.seatStart, state.seatMode);
 }
 
 function filterPreview() {
@@ -875,11 +986,18 @@ async function handleFile(file, options = {}) {
         // Keep the default mode if a stored preference is ever invalid.
       }
     }
+    if (options.restoredStageSeatStarts) {
+      setSeatStageStartsValue(options.restoredStageSeatStarts, { customized: true });
+    } else if (!state.seatStageStartsCustomized) {
+      setSeatStageStartsValue(defaultStageSeatStarts(state.seatStart ?? DEFAULT_SEAT_START));
+    }
     state.analysis = analysis;
     renderReview();
 
     if (!options.fromRestore) {
       const seatStartAtSave = state.seatStart;
+      const stageSeatStartsAtSave =
+        state.seatStageStartsCustomized && state.seatStageStarts ? { ...state.seatStageStarts } : null;
       try {
         await saveWorkspaceFile({
           name: state.file.name,
@@ -890,6 +1008,7 @@ async function handleFile(file, options = {}) {
         if (state.seatStart === seatStartAtSave && seatStartAtSave !== null) {
           writeSavedSeatStart(seatStartAtSave);
         }
+        if (stageSeatStartsAtSave) writeSavedStageSeatStarts(stageSeatStartsAtSave);
         writeSavedSeatMode(state.seatMode);
       } catch (storageError) {
         console.warn("Could not save the workbook in this browser:", storageError);
@@ -958,10 +1077,12 @@ async function restoreSavedWorkspaceFile() {
 
     const savedSeatStart = readSavedSeatStart() ?? DEFAULT_SEAT_START;
     const savedSeatMode = readSavedSeatMode() ?? DEFAULT_SEAT_MODE;
+    const savedStageSeatStarts = readSavedStageSeatStarts();
     await handleFile(file, {
       fromRestore: true,
       restoredSeatStart: savedSeatStart,
       restoredSeatMode: savedSeatMode,
+      restoredStageSeatStarts: savedStageSeatStarts,
     });
     if (state.analysis) {
       showToast("تم استرجاع آخر ملف محفوظ في هذا المتصفح.", 3800);
@@ -1017,9 +1138,10 @@ function buildPreviewDocument(
   excelUrl,
   seatStart = DEFAULT_SEAT_START,
   seatMode = DEFAULT_SEAT_MODE,
+  stageSeatStarts = null,
 ) {
-  const seatNumbers = seatNumberSequence(analysis.records, seatStart, seatMode);
-  const previewStyles = new URL("./assets/css/preview.css?v=1.17.0", window.location.href).href;
+  const seatNumbers = seatNumberSequence(analysis.records, seatStart, seatMode, stageSeatStarts);
+  const previewStyles = new URL("./assets/css/preview.css?v=1.18.0", window.location.href).href;
   const logoSvg = [
     '<svg viewBox="0 0 48 48" role="img" aria-hidden="true">',
     '<rect width="48" height="48" rx="14" fill="#ddf29a"/>',
@@ -1138,13 +1260,21 @@ function buildPreviewDocument(
   ].join("");
 }
 
+function seatNumberingSummary({ seatStart, seatMode, stageSeatStarts }) {
+  if (seatMode === "perStage") {
+    const starts = STAGE_ORDER.map(
+      (stageName) => `${stageName} ${formatNumber(stageSeatStarts?.[stageName] ?? seatStart ?? DEFAULT_SEAT_START)}`,
+    ).join(" · ");
+    return `بداية رقم الجلوس لكل مرحلة — ${starts}`;
+  }
+  return `رقم الجلوس من ${formatNumber(seatStart ?? DEFAULT_SEAT_START)} · متسلسل لكل المدرسة`;
+}
+
 function renderResult(analysis, generated) {
   const total = analysis.records.length;
   els.resultMeta.textContent = `${OUTPUT_FILENAME} · ${formatBytes(generated.blob.size)} · ${formatNumber(
     total,
-  )} سجلًا · رقم الجلوس من ${formatNumber(generated.seatStart ?? DEFAULT_SEAT_START)} · ${
-    generated.seatMode === "perStage" ? "كل مرحلة تبدأ برقم جديد" : "متسلسل لكل المدرسة"
-  } · ${formatGeneratedTime(generated.generatedAt)}${
+  )} سجلًا · ${seatNumberingSummary(generated)} · ${formatGeneratedTime(generated.generatedAt)}${
     generated.previewBlocked ? " · استخدم زر «فتح المعاينة»" : ""
   }`;
   els.resultBox.hidden = false;
@@ -1153,14 +1283,14 @@ function renderResult(analysis, generated) {
 
 async function handleStageDownload(stageName, button) {
   if (state.generating || state.reading || !state.analysis?.canGenerate) return;
-  const seatStart = readSeatStart();
-  if (seatStart === null) {
+  const numbering = readSeatNumbering();
+  if (!numbering) {
     refreshPreviewSeatNumbers();
     showToast(els.seatStartError.textContent, 4200);
-    els.seatStartInput.focus();
+    focusSeatStartField();
     return;
   }
-  const seatMode = readSeatMode();
+  const { seatStart, seatMode, stageSeatStarts } = numbering;
   const analysis = state.analysis;
   const count = analysis.records.filter((record) => record.stageName === stageName).length;
   if (!count) {
@@ -1183,6 +1313,7 @@ async function handleStageDownload(stageName, button) {
     const bytes = await buildStageWorkbook(analysis.records, window.ExcelJS, stageName, {
       seatStart,
       seatMode,
+      stageSeatStarts,
     });
     const blob = new Blob([bytes], { type: XLSX_MIME });
     const url = URL.createObjectURL(blob);
@@ -1209,14 +1340,14 @@ async function handleStageDownload(stageName, button) {
 
 async function generateAllStagesFile() {
   if (state.generating || state.reading || !state.analysis?.canGenerate) return;
-  const seatStart = readSeatStart();
-  if (seatStart === null) {
+  const numbering = readSeatNumbering();
+  if (!numbering) {
     refreshPreviewSeatNumbers();
     showToast(els.seatStartError.textContent, 4200);
-    els.seatStartInput.focus();
+    focusSeatStartField();
     return;
   }
-  const seatMode = readSeatMode();
+  const { seatStart, seatMode, stageSeatStarts } = numbering;
 
   state.generating = true;
   const analysis = state.analysis;
@@ -1235,7 +1366,11 @@ async function generateAllStagesFile() {
 
   let succeeded = false;
   try {
-    const bytes = await buildAllStagesWorkbook(analysis.records, window.ExcelJS, { seatStart, seatMode });
+    const bytes = await buildAllStagesWorkbook(analysis.records, window.ExcelJS, {
+      seatStart,
+      seatMode,
+      stageSeatStarts,
+    });
     const blob = new Blob([bytes], { type: XLSX_MIME });
     const url = URL.createObjectURL(blob);
     state.objectUrls.add(url);
@@ -1270,14 +1405,14 @@ async function generateAllStagesFile() {
 
 async function generateCorrectionFile() {
   if (state.generating || state.reading || !state.analysis?.canGenerate) return;
-  const seatStart = readSeatStart();
-  if (seatStart === null) {
+  const numbering = readSeatNumbering();
+  if (!numbering) {
     refreshPreviewSeatNumbers();
     showToast(els.seatStartError.textContent, 4200);
-    els.seatStartInput.focus();
+    focusSeatStartField();
     return;
   }
-  const seatMode = readSeatMode();
+  const { seatStart, seatMode, stageSeatStarts } = numbering;
 
   state.generating = true;
   const analysis = state.analysis;
@@ -1306,13 +1441,17 @@ async function generateCorrectionFile() {
 
   let succeeded = false;
   try {
-    const bytes = await buildCorrectionWorkbook(analysis.records, window.ExcelJS, { seatStart, seatMode });
+    const bytes = await buildCorrectionWorkbook(analysis.records, window.ExcelJS, {
+      seatStart,
+      seatMode,
+      stageSeatStarts,
+    });
     const blob = new Blob([bytes], { type: XLSX_MIME });
     const generatedAt = new Date();
 
     const excelUrl = URL.createObjectURL(blob);
     state.objectUrls.add(excelUrl);
-    const previewHtml = buildPreviewDocument(analysis, generatedAt, excelUrl, seatStart, seatMode);
+    const previewHtml = buildPreviewDocument(analysis, generatedAt, excelUrl, seatStart, seatMode, stageSeatStarts);
     const previewUrl = URL.createObjectURL(new Blob([previewHtml], { type: "text/html;charset=utf-8" }));
     state.objectUrls.add(previewUrl);
 
@@ -1323,6 +1462,7 @@ async function generateCorrectionFile() {
       generatedAt,
       seatStart,
       seatMode,
+      stageSeatStarts: { ...stageSeatStarts },
       fileName: OUTPUT_FILENAME,
       previewBlocked: !previewWindow || previewWindow.closed,
     };
@@ -1786,14 +1926,19 @@ async function handleRollCallDownload() {
     showToast("تعذّر تحميل مولّد ملفات PDF. أعد تحميل الصفحة ثم حاول مرة أخرى.", 4200);
     return;
   }
-  if (readSeatStart() === null) {
+  const numbering = readSeatNumbering();
+  if (!numbering) {
     showToast(els.seatStartError.textContent || "صحّح بداية رقم الجلوس أولًا.", 4200);
-    els.seatStartInput.focus();
+    focusSeatStartField();
     return;
   }
-  readSeatMode();
 
-  const seatNumbers = seatNumberSequence(state.analysis.records, state.seatStart, state.seatMode);
+  const seatNumbers = seatNumberSequence(
+    state.analysis.records,
+    numbering.seatStart,
+    numbering.seatMode,
+    numbering.stageSeatStarts,
+  );
   const seatByRecord = new Map(state.analysis.records.map((record, index) => [record, seatNumbers[index]]));
   const rollCallGroups = groups.map((group) => ({
     ...group,
@@ -2082,10 +2227,10 @@ function openAnswerSheetDialog() {
     announce("لا يتوفر اسم المدرسة في الورقة الأولى.");
     return;
   }
-  if (readSeatStart() === null) {
+  if (!readSeatNumbering()) {
     refreshPreviewSeatNumbers();
     showToast(els.seatStartError.textContent, 4200);
-    els.seatStartInput.focus();
+    focusSeatStartField();
     return;
   }
   populateAnswerSheetTargets();
@@ -2114,7 +2259,8 @@ async function handleAnswerSheetSubmit(event) {
     showAnswerSheetError("اسم المدرسة غير موجود في الورقة الأولى؛ تعذّر تجهيز أوراق الإجابات.");
     return;
   }
-  if (readSeatStart() === null) {
+  const numbering = readSeatNumbering();
+  if (!numbering) {
     showAnswerSheetError(els.seatStartError.textContent || "صحّح بداية رقم الجلوس أولًا.");
     return;
   }
@@ -2154,7 +2300,12 @@ async function handleAnswerSheetSubmit(event) {
     showAnswerSheetError("لا يوجد طلاب في المرحلة المختارة.");
     return;
   }
-  const seatNumbers = seatNumberSequence(state.analysis.records, state.seatStart, state.seatMode);
+  const seatNumbers = seatNumberSequence(
+    state.analysis.records,
+    numbering.seatStart,
+    numbering.seatMode,
+    numbering.stageSeatStarts,
+  );
   const answerStudents = students.map((student) => ({
     ...student,
     seatNumber: seatNumbers[state.analysis.records.indexOf(student)],
@@ -2264,15 +2415,31 @@ function boot() {
   els.previewSearch.addEventListener("input", filterPreview);
   els.seatStartInput.addEventListener("input", () => {
     const seatStart = readSeatStart();
+    if (seatStart !== null && !state.seatStageStartsCustomized) {
+      setSeatStageStartsValue(defaultStageSeatStarts(seatStart));
+    }
     refreshPreviewSeatNumbers();
     if (seatStart !== null) writeSavedSeatStart(seatStart);
   });
+  for (const { input } of SEAT_STAGE_START_FIELDS) {
+    input.addEventListener("input", () => {
+      state.seatStageStartsCustomized = true;
+      const stageSeatStarts = readSeatStageStarts();
+      refreshPreviewSeatNumbers();
+      if (stageSeatStarts) writeSavedStageSeatStarts(stageSeatStarts);
+    });
+  }
   const onSeatModeChange = () => {
     if (state.generating || state.reading) {
       setSeatModeValue(state.seatMode);
       return;
     }
     readSeatMode();
+    clearSeatStartError();
+    if (state.seatMode === "perStage" && !state.seatStageStartsCustomized) {
+      setSeatStageStartsValue(defaultStageSeatStarts(state.seatStart ?? DEFAULT_SEAT_START));
+    }
+    readSeatNumbering();
     refreshPreviewSeatNumbers();
     writeSavedSeatMode(state.seatMode);
   };

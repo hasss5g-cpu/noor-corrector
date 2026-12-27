@@ -2614,6 +2614,69 @@ button:focus-visible {
   box-shadow: 0 0 0 3px rgba(241, 165, 126, 0.16);
 }
 
+.seat-stages {
+  margin-bottom: 9px;
+  padding: 7px 10px 5px;
+  border: 1px solid rgba(221, 242, 154, 0.24);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(241, 248, 231, 0.92);
+}
+
+.seat-stages__title {
+  margin: 0 0 2px;
+  color: rgba(241, 248, 231, 0.72);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.seat-stage-start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.seat-stage-start + .seat-stage-start {
+  border-top: 1px solid rgba(221, 242, 154, 0.1);
+}
+
+.seat-stage-start > span {
+  white-space: nowrap;
+}
+
+.seat-stage-start input {
+  flex: 0 0 auto;
+  width: 82px;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid rgba(221, 242, 154, 0.34);
+  border-radius: 8px;
+  outline: none;
+  background: #fbfdf8;
+  color: #143c30;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.seat-stage-start input:focus {
+  border-color: var(--lime);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(221, 242, 154, 0.16);
+}
+
+.seat-stage-start input[aria-invalid="true"] {
+  border-color: #f1a57e;
+  box-shadow: 0 0 0 3px rgba(241, 165, 126, 0.16);
+}
+
 .seat-start__error {
   margin: -3px 2px 9px;
   color: #ffd3be;

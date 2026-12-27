@@ -464,6 +464,48 @@ test("per-stage seat numbering restarts at the chosen start in both workbook bui
   assert.equal(third.getRow(2).getCell(4).value, 10);
 });
 
+test("each stage uses its own seat start in the sequence, the base workbook, and all-stages workbook", async () => {
+  const records = [
+    { studentId: "1000000001", name: "نورة محمد علي الشهري", classLabel: "أول متوسط - 1", stageName: "أول متوسط" },
+    { studentId: "1000000002", name: "ليان أحمد سعد القحطاني", classLabel: "ثاني متوسط - 2", stageName: "ثاني متوسط" },
+    { studentId: "1000000003", name: "شروق عبدالله عثمان", classLabel: "أول متوسط - 2", stageName: "أول متوسط" },
+    { studentId: "1000000004", name: "سارة محمد أحمد الزهراني", classLabel: "ثاني متوسط - 1", stageName: "ثاني متوسط" },
+    { studentId: "1000000005", name: "عبد الرحمن خالد فهد الزهراني", classLabel: "ثالث متوسط - 1", stageName: "ثالث متوسط" },
+  ];
+  const stageSeatStarts = { "أول متوسط": 5, "ثاني متوسط": 50, "ثالث متوسط": 500 };
+  const options = {
+    now: new Date("2026-01-01T00:00:00Z"),
+    seatStart: 77,
+    seatMode: "perStage",
+    stageSeatStarts,
+  };
+  assert.deepEqual(seatNumberSequence(records, 77, "perStage", stageSeatStarts), [5, 50, 6, 51, 500]);
+  assert.deepEqual(seatNumberSequence(records, 77, "perStage", { "أول متوسط": 5 }), [5, 77, 6, 78, 77]);
+  assert.throws(() => seatNumberSequence(records, 77, "perStage", { "أول متوسط": 0 }), /عددًا صحيحًا/);
+
+  const single = new ExcelJS.Workbook();
+  await single.xlsx.load(Buffer.from(await buildCorrectionWorkbook(records, ExcelJS, options)));
+  assert.deepEqual(
+    [2, 3, 4, 5, 6].map((row) => single.worksheets[0].getRow(row).getCell(4).value),
+    [5, 50, 6, 51, 500],
+  );
+
+  const staged = new ExcelJS.Workbook();
+  await staged.xlsx.load(Buffer.from(await buildAllStagesWorkbook(records, ExcelJS, options)));
+  const [first, second, third] = staged.worksheets;
+  assert.deepEqual([first.getRow(2).getCell(4).value, first.getRow(3).getCell(4).value], [5, 6]);
+  assert.deepEqual([second.getRow(2).getCell(4).value, second.getRow(3).getCell(4).value], [50, 51]);
+  assert.equal(third.getRow(2).getCell(4).value, 500);
+
+  const stageBytes = await buildStageWorkbook(records, ExcelJS, "ثاني متوسط", options);
+  const stageWorkbook = new ExcelJS.Workbook();
+  await stageWorkbook.xlsx.load(Buffer.from(stageBytes));
+  assert.deepEqual(
+    [stageWorkbook.worksheets[0].getRow(2).getCell(4).value, stageWorkbook.worksheets[0].getRow(3).getCell(4).value],
+    [50, 51],
+  );
+});
+
 test("buildStageWorkbook exports one filtered sheet and keeps the full-school seat numbers", async () => {
   const records = [
     { studentId: "1000000001", name: "نورة محمد علي الشهري", classLabel: "أول متوسط - 1", stageName: "أول متوسط" },

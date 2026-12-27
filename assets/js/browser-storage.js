@@ -10,7 +10,9 @@ const DB_VERSION = 1;
 const STORE_NAME = "workspace";
 const CURRENT_KEY = "current";
 const SEAT_START_KEY = "noor-corrector.seat-start";
+const SEAT_STAGE_STARTS_KEY = "noor-corrector.seat-stage-starts";
 const SEAT_MODE_KEY = "noor-corrector.seat-mode";
+const SEAT_STAGE_NAMES = ["أول متوسط", "ثاني متوسط", "ثالث متوسط"];
 
 let databasePromise = null;
 
@@ -92,6 +94,32 @@ export function writeSavedSeatStart(value) {
   }
 }
 
+export function readSavedStageSeatStarts() {
+  try {
+    const raw = window.localStorage.getItem(SEAT_STAGE_STARTS_KEY);
+    if (!raw) return null;
+    const stored = JSON.parse(raw);
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) return null;
+    const values = {};
+    for (const stageName of SEAT_STAGE_NAMES) {
+      const value = Number(stored[stageName]);
+      if (!Number.isInteger(value) || value < 1 || value > 999999) return null;
+      values[stageName] = value;
+    }
+    return values;
+  } catch {
+    return null;
+  }
+}
+
+export function writeSavedStageSeatStarts(values) {
+  try {
+    window.localStorage.setItem(SEAT_STAGE_STARTS_KEY, JSON.stringify(values));
+  } catch {
+    // A browser may block localStorage (private mode); the in-memory values still work.
+  }
+}
+
 export function readSavedSeatMode() {
   try {
     const value = window.localStorage.getItem(SEAT_MODE_KEY);
@@ -112,6 +140,7 @@ export function writeSavedSeatMode(value) {
 export function removeSavedSeatPreferences() {
   try {
     window.localStorage.removeItem(SEAT_START_KEY);
+    window.localStorage.removeItem(SEAT_STAGE_STARTS_KEY);
     window.localStorage.removeItem(SEAT_MODE_KEY);
   } catch {
     // Ignore storage access restrictions.

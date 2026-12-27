@@ -43,16 +43,32 @@ export function normalizeSeatMode(value = DEFAULT_SEAT_MODE) {
 
 /**
  * Seat numbers in record order. `continuous` keeps counting across the whole
- * school; `perStage` restarts from `seatStart` at each stage.
+ * school; `perStage` restarts at each stage from its own `stageSeatStarts`
+ * value when supplied, otherwise from the common `seatStart`.
  */
-export function seatNumberSequence(records, seatStart = DEFAULT_SEAT_START, mode = DEFAULT_SEAT_MODE) {
+export function seatNumberSequence(
+  records,
+  seatStart = DEFAULT_SEAT_START,
+  mode = DEFAULT_SEAT_MODE,
+  stageSeatStarts = null,
+) {
   const start = normalizeSeatStart(seatStart);
   const seatMode = normalizeSeatMode(mode);
   if (seatMode === "continuous") return (records || []).map((_, index) => start + index);
+  const startsByStage =
+    stageSeatStarts && typeof stageSeatStarts === "object" && !Array.isArray(stageSeatStarts)
+      ? Object.fromEntries(
+          Object.entries(stageSeatStarts).map(([stageName, value]) => [stageName, normalizeSeatStart(value)]),
+        )
+      : null;
   const nextByStage = new Map();
   return (records || []).map((record) => {
     const stageKey = record?.stageName || "";
-    const seatNumber = nextByStage.get(stageKey) ?? start;
+    if (!nextByStage.has(stageKey)) {
+      const stageStart = startsByStage && Object.hasOwn(startsByStage, stageKey) ? startsByStage[stageKey] : start;
+      nextByStage.set(stageKey, stageStart);
+    }
+    const seatNumber = nextByStage.get(stageKey);
     nextByStage.set(stageKey, seatNumber + 1);
     return seatNumber;
   });
@@ -840,7 +856,7 @@ export async function buildCorrectionWorkbook(records, ExcelJS, options = {}) {
   const seatMode = normalizeSeatMode(options.seatMode ?? DEFAULT_SEAT_MODE);
   const seatNumbers = Array.isArray(options.seatNumbers)
     ? options.seatNumbers
-    : seatNumberSequence(records, seatStart, seatMode);
+    : seatNumberSequence(records, seatStart, seatMode, options.stageSeatStarts ?? null);
   if (seatNumbers.length !== records.length) throw new Error("Seat number count does not match records");
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "مساند ريمارك omr — مولّد قاعدة التصحيح الآلي";
@@ -982,6 +998,7 @@ export async function buildStageWorkbook(records, ExcelJS, stageName, options = 
     records,
     options.seatStart ?? DEFAULT_SEAT_START,
     options.seatMode ?? DEFAULT_SEAT_MODE,
+    options.stageSeatStarts ?? null,
   );
   const seatNumbers = stageIndexes.map((index) => allSeatNumbers[index]);
   return buildCorrectionWorkbook(stageRecords, ExcelJS, { ...options, seatNumbers });
@@ -1122,6 +1139,7 @@ export async function buildAllStagesWorkbook(records, ExcelJS, options = {}) {
     records,
     options.seatStart ?? DEFAULT_SEAT_START,
     options.seatMode ?? DEFAULT_SEAT_MODE,
+    options.stageSeatStarts ?? null,
   );
   for (const definition of STAGE_SHEET_DEFINITIONS) {
     const entries = records
