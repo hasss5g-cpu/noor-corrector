@@ -4,9 +4,11 @@
  * The two supplied 1448 exam forms are used as complete high-resolution A4
  * backgrounds — "all subjects" in Arabic and the English form. The complete
  * English page is fitted slightly inside A4 so Q5 Writing and its score
- * bubbles remain visible. Only the student identity fields and the school
- * name are printed over them; every question section, bubble, badge, line and
- * instruction stays as in the supplied Word templates.
+ * bubbles remain visible. In the Arabic form the question block is moved
+ * 40px upward and the Q1 item numbers are centered on the bubble rows. Only
+ * the student identity fields and the school name are printed over them;
+ * every question section, bubble, badge, line and instruction stays from the
+ * supplied Word templates.
  */
 
 // A 210mm-wide A4 page is about 794 CSS pixels wide (96 dpi), so 3.125
@@ -26,8 +28,8 @@ const EN_TEMPLATE_X_OFFSET = (27 * PAGE.width) / TEMPLATE_WIDTH;
 const EN_TEMPLATE_Y_OFFSET = (-30 * PAGE.height) / TEMPLATE_HEIGHT;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.29.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.29.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.30.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.30.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
@@ -87,6 +89,8 @@ function y(sourceY) {
 const LABEL_FONT = '700 14px Arial, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const STRIP_BASELINES = Object.freeze({ ar: 395.8, en: 400 });
 const ESSAY_LINE_COUNT = 13;
+// The Arabic background moves Q1–Q4 up 40px to close the gap below the header.
+const AR_QUESTION_BLOCK_SHIFT = 40;
 
 function drawDottedRule(ctx, startSourceX, endSourceX, centerYSource, count) {
   const startX = x(startSourceX);
@@ -134,11 +138,11 @@ function drawEssayWritingLines(ctx, version) {
   // overflow and print the same 13 writing lines inside the essay answer box.
   ctx.save();
   ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, y(2245), PAGE.width, PAGE.height - y(2245));
+  ctx.fillRect(0, y(2245 - AR_QUESTION_BLOCK_SHIFT), PAGE.width, PAGE.height - y(2245 - AR_QUESTION_BLOCK_SHIFT));
   ctx.restore();
 
-  const firstLineSource = 1592;
-  const lastLineSource = 2206;
+  const firstLineSource = 1592 - AR_QUESTION_BLOCK_SHIFT;
+  const lastLineSource = 2206 - AR_QUESTION_BLOCK_SHIFT;
   for (let line = 0; line < ESSAY_LINE_COUNT; line += 1) {
     const lineSource = firstLineSource + (line * (lastLineSource - firstLineSource)) / (ESSAY_LINE_COUNT - 1);
     drawDottedRule(ctx, 309, 1558, lineSource, 203);
