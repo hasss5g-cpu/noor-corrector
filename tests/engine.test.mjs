@@ -42,6 +42,7 @@ import {
 } from "../assets/js/observation-sheets.js";
 import {
   answerSheetFileName,
+  answerSheetVersionForSubject,
   code39Bits,
 } from "../assets/js/answer-sheets.js";
 
@@ -809,4 +810,11 @@ test("Code 39 barcode bits include start/stop delimiters and preserve every digi
   assert.equal(code39Bits("0000").length, 16 + 4 * 16 + 16);
   assert.throws(() => code39Bits("12A"), /digits only/);
   assert.throws(() => code39Bits(""), /digits only/);
+});
+
+test("English subject automatically selects the English answer-sheet template", () => {
+  assert.equal(answerSheetVersionForSubject("إنجليزي"), "en");
+  for (const subject of ["رياضيات", "علوم", "لغة عربية", "تترك للتعبئة اليدوية", ""]) {
+    assert.equal(answerSheetVersionForSubject(subject), "ar");
+  }
 });

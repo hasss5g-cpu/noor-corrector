@@ -15,8 +15,8 @@ const TEMPLATE_WIDTH = 1654;
 const TEMPLATE_HEIGHT = 2339;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.23.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.23.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.24.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.24.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
@@ -59,6 +59,10 @@ export function answerSheetFileName({ version = "ar", stageName, subject }) {
   validateVersion(version);
   const suffix = version === "en" ? " - النسخة الإنجليزية" : "";
   return `أوراق إجابات الطلاب - ${safeFilePart(stageName, "المرحلة")} - ${safeFilePart(subject, "المادة")}${suffix}.pdf`;
+}
+
+export function answerSheetVersionForSubject(subject) {
+  return String(subject ?? "").trim() === "إنجليزي" ? "en" : "ar";
 }
 
 function x(sourceX) {

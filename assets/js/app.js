@@ -21,7 +21,7 @@ import {
   rollCallFileName,
   seatNumberSequence,
   stageOutputFileName,
-} from "./engine.js?v=1.23.0";
+} from "./engine.js?v=1.24.0";
 import {
   createObservationPdf,
   createObservationPrintDocument,
@@ -30,11 +30,12 @@ import {
   ensureObservationFonts,
   loadImageAsset,
   paginateObservationGroups,
-} from "./observation-sheets.js?v=1.23.0";
+} from "./observation-sheets.js?v=1.24.0";
 import {
   answerSheetFileName,
+  answerSheetVersionForSubject,
   createAnswerSheetPdf,
-} from "./answer-sheets.js?v=1.23.0";
+} from "./answer-sheets.js?v=1.24.0";
 import {
   clearSavedWorkspace,
   hasCurrentSeatPreferences,
@@ -48,7 +49,7 @@ import {
   writeSavedSeatMode,
   writeSavedStageSeatStarts,
   writeSavedSeatStart,
-} from "./browser-storage.js?v=1.23.0";
+} from "./browser-storage.js?v=1.24.0";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -170,8 +171,7 @@ const els = {
   answerSheetError: $("#answerSheetError"),
   answerSheetGenerateBtn: $("#answerSheetGenerateBtn"),
   answerSheetGenerateText: $("#answerSheetGenerateText"),
-  answerVersionAr: $("#answerVersionAr"),
-  answerVersionEn: $("#answerVersionEn"),
+  answerSheetTemplateHint: $("#answerSheetTemplateHint"),
   answerSheetStage: $("#answerSheetStage"),
   answerSheetSubject: $("#answerSheetSubject"),
 };
@@ -1146,7 +1146,7 @@ function buildPreviewDocument(
   stageSeatStarts = null,
 ) {
   const seatNumbers = seatNumberSequence(analysis.records, seatStart, seatMode, stageSeatStarts);
-  const previewStyles = new URL("./assets/css/preview.css?v=1.23.0", window.location.href).href;
+  const previewStyles = new URL("./assets/css/preview.css?v=1.24.0", window.location.href).href;
   const logoSvg = [
     '<svg viewBox="0 0 48 48" role="img" aria-hidden="true">',
     '<rect width="48" height="48" rx="14" fill="#ddf29a"/>',
@@ -2180,7 +2180,20 @@ async function handleObservationPrint() {
    -------------------------------------------------------------------------- */
 
 function answerSheetVersion() {
-  return els.answerVersionEn.checked ? "en" : "ar";
+  return answerSheetVersionForSubject(els.answerSheetSubject.value);
+}
+
+function updateAnswerSheetTemplateHint() {
+  const subject = els.answerSheetSubject.value;
+  if (!subject) {
+    els.answerSheetTemplateHint.textContent = "سيُحدَّد نموذج ورقة الإجابة تلقائيًا عند اختيار المادة.";
+    delete els.answerSheetTemplateHint.dataset.version;
+    return;
+  }
+  const version = answerSheetVersion();
+  els.answerSheetTemplateHint.textContent =
+    version === "en" ? "النموذج المستخدم تلقائيًا: إنجليزي 1448ف1" : "النموذج المستخدم تلقائيًا: جميع المواد 1448هـ";
+  els.answerSheetTemplateHint.dataset.version = version;
 }
 
 function clearAnswerSheetError() {
@@ -2225,6 +2238,7 @@ function populateAnswerSheetTargets() {
     : subjectValues.includes(els.observationSubject.value)
       ? els.observationSubject.value
       : "";
+  updateAnswerSheetTemplateHint();
 }
 
 function openAnswerSheetDialog() {
@@ -2249,7 +2263,11 @@ function openAnswerSheetDialog() {
   clearAnswerSheetError();
   if (!els.answerSheetDialog.open) els.answerSheetDialog.showModal();
   window.requestAnimationFrame(() => {
-    const first = els.answerSheetStage.value ? els.answerVersionAr : els.answerSheetStage;
+    const first = els.answerSheetStage.value
+      ? els.answerSheetSubject.value
+        ? els.answerSheetGenerateBtn
+        : els.answerSheetSubject
+      : els.answerSheetStage;
     first.focus({ preventScroll: true });
   });
 }
@@ -2314,8 +2332,6 @@ async function handleAnswerSheetSubmit(event) {
   state.answerSheetBusy = true;
   clearAnswerSheetError();
   const controls = [
-    els.answerVersionAr,
-    els.answerVersionEn,
     els.answerSheetStage,
     els.answerSheetSubject,
     els.answerSheetCloseBtn,
@@ -2455,12 +2471,7 @@ function boot() {
   });
   els.answerSheetCloseBtn.addEventListener("click", closeAnswerSheetDialog);
   els.answerSheetCancelBtn.addEventListener("click", closeAnswerSheetDialog);
-  const onAnswerVersionChange = () => {
-    if (state.answerSheetBusy) return;
-    clearAnswerSheetError();
-  };
-  els.answerVersionAr.addEventListener("change", onAnswerVersionChange);
-  els.answerVersionEn.addEventListener("change", onAnswerVersionChange);
+  els.answerSheetSubject.addEventListener("change", updateAnswerSheetTemplateHint);
   els.answerSheetDialog.addEventListener("cancel", (event) => {
     if (state.answerSheetBusy) event.preventDefault();
   });

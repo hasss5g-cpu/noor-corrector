@@ -5312,49 +5312,25 @@ button:focus-visible {
   line-height: 1.9;
 }
 
-.answer-version {
+.answer-template-hint {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 16px 0 0;
-  padding: 0;
-  border: 0;
-}
-
-.answer-version legend {
-  width: 100%;
-  margin-bottom: 6px;
-  color: var(--text-2);
-  font-size: 11.5px;
-  font-weight: 500;
-}
-
-.answer-version__option {
-  display: flex;
-  flex: 1;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 120px;
+  gap: 7px;
+  margin-top: 14px;
   padding: 10px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid #b9d6c4;
   border-radius: 12px;
-  background: #fffdf8;
-  color: var(--text-2);
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.answer-version__option:has(input:checked) {
-  border-color: #a8cdb9;
   background: var(--mint);
   color: var(--ink-strong);
-  box-shadow: 0 8px 20px -18px rgba(11, 43, 34, 0.35);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.75;
 }
 
-.answer-version__option input {
-  accent-color: var(--pine-600);
+.answer-template-hint[data-version="en"] {
+  border-color: #b8d3e5;
+  background: #eef6fb;
 }
 
 .answer-dialog__note {
