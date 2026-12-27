@@ -15,8 +15,8 @@ const TEMPLATE_WIDTH = 1654;
 const TEMPLATE_HEIGHT = 2339;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.20.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.20.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.21.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.21.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
@@ -185,11 +185,11 @@ function drawSchoolName(ctx, rawSchoolName, version) {
   ctx.restore();
 }
 
-function drawStudentBarcode(ctx, rawStudentId) {
-  const studentId = String(rawStudentId ?? "").replace(/\D/g, "");
-  if (!studentId) return;
+function drawSeatBarcode(ctx, rawSeatNumber) {
+  const seatNumber = String(rawSeatNumber ?? "").replace(/\D/g, "");
+  if (!seatNumber) return;
 
-  const bits = code39Bits(studentId);
+  const bits = code39Bits(seatNumber);
   const maxWidth = 206;
   const moduleWidth = Math.min(1.1, maxWidth / bits.length);
   const centerX = x(303.5);
@@ -211,20 +211,36 @@ function drawStudentBarcode(ctx, rawStudentId) {
   }
   ctx.restore();
 
-  // The plain student number is printed directly under its barcode.
+  // The plain seat number is printed directly under its barcode.
   ctx.save();
   ctx.direction = "ltr";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#000000";
   ctx.font = `600 17px ${BODY_FONT}`;
-  ctx.fillText(studentId, centerX, y(151));
+  ctx.fillText(seatNumber, centerX, y(151));
+  ctx.restore();
+}
+
+function drawCivilRecordNumber(ctx, rawStudentId, version) {
+  const studentId = String(rawStudentId ?? "").replace(/\D/g, "");
+  if (!studentId) return;
+  ctx.save();
+  ctx.direction = "ltr";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#000000";
+  const maxWidth = x(version === "en" ? 490 : 410);
+  const size = fitTextSize(ctx, studentId, maxWidth, 14.5, 10);
+  ctx.font = `500 ${size}px ${BODY_FONT}`;
+  ctx.fillText(studentId, x(version === "en" ? 1470 : 1390), y(395.8));
   ctx.restore();
 }
 
 function drawStudentHeader(ctx, student, subject, schoolName, version) {
   drawSchoolName(ctx, schoolName, version);
-  drawStudentBarcode(ctx, student.studentId);
+  drawSeatBarcode(ctx, student.seatNumber);
+  drawCivilRecordNumber(ctx, student.studentId, version);
   drawHeaderField(ctx, student.name, 194, { startSize: 16.5, minSize: 10.2 });
   drawHeaderField(ctx, student.classLabel, 240, { startSize: 16.5, minSize: 11 });
   drawHeaderField(ctx, subject, 298.5, { startSize: 16.5, minSize: 11 });
@@ -250,11 +266,12 @@ function drawAnswerSheetPage(canvas, templateImage, version, student, subject, s
  * Render all students of the chosen stage into one PDF: one independent A4
  * answer sheet per student, using the supplied all-subjects or English 1448
  * template. Student number, name, class, subject and school are printed over
- * the form; the student-number Code 39 barcode is added to its top-left box.
+ * the form; the seat-number Code 39 barcode is added to its top-left box and
+ * the base student number is printed in the civil-record field.
  *
  * @param {object} options
  * @param {"ar"|"en"} [options.version]
- * @param {Array<{name:string,studentId:string,classLabel:string}>} options.students
+ * @param {Array<{name:string,studentId:string,seatNumber:number,classLabel:string}>} options.students
  * @param {string} options.stageName
  * @param {string} options.subject
  * @param {string} options.schoolName

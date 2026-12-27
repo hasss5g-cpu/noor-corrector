@@ -20,7 +20,7 @@ import {
   rollCallFileName,
   seatNumberSequence,
   stageOutputFileName,
-} from "./engine.js?v=1.20.0";
+} from "./engine.js?v=1.21.0";
 import {
   createObservationPdf,
   createObservationPrintDocument,
@@ -29,11 +29,11 @@ import {
   ensureObservationFonts,
   loadImageAsset,
   paginateObservationGroups,
-} from "./observation-sheets.js?v=1.20.0";
+} from "./observation-sheets.js?v=1.21.0";
 import {
   answerSheetFileName,
   createAnswerSheetPdf,
-} from "./answer-sheets.js?v=1.20.0";
+} from "./answer-sheets.js?v=1.21.0";
 import {
   clearSavedWorkspace,
   loadSavedWorkspaceFile,
@@ -44,7 +44,7 @@ import {
   writeSavedSeatMode,
   writeSavedStageSeatStarts,
   writeSavedSeatStart,
-} from "./browser-storage.js?v=1.20.0";
+} from "./browser-storage.js?v=1.21.0";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -1139,7 +1139,7 @@ function buildPreviewDocument(
   stageSeatStarts = null,
 ) {
   const seatNumbers = seatNumberSequence(analysis.records, seatStart, seatMode, stageSeatStarts);
-  const previewStyles = new URL("./assets/css/preview.css?v=1.20.0", window.location.href).href;
+  const previewStyles = new URL("./assets/css/preview.css?v=1.21.0", window.location.href).href;
   const logoSvg = [
     '<svg viewBox="0 0 48 48" role="img" aria-hidden="true">',
     '<rect width="48" height="48" rx="14" fill="#ddf29a"/>',
@@ -2232,6 +2232,12 @@ function openAnswerSheetDialog() {
     announce("لا يتوفر اسم المدرسة في الورقة الأولى.");
     return;
   }
+  if (!readSeatNumbering()) {
+    refreshPreviewSeatNumbers();
+    showToast(els.seatStartError.textContent, 4200);
+    focusSeatStartField();
+    return;
+  }
   populateAnswerSheetTargets();
   clearAnswerSheetError();
   if (!els.answerSheetDialog.open) els.answerSheetDialog.showModal();
@@ -2271,12 +2277,27 @@ async function handleAnswerSheetSubmit(event) {
     els.answerSheetSubject.focus();
     return;
   }
+  const numbering = readSeatNumbering();
+  if (!numbering) {
+    showAnswerSheetError(els.seatStartError.textContent || "صحّح بداية رقم الجلوس أولًا.");
+    return;
+  }
   const groups = observationGroupsFor(state.analysis.records, { stageName, classNumber: "__all__" });
   const students = groups.flatMap((group) => group.students);
   if (!students.length) {
     showAnswerSheetError("لا يوجد طلاب في المرحلة المختارة.");
     return;
   }
+  const seatNumbers = seatNumberSequence(
+    state.analysis.records,
+    numbering.seatStart,
+    numbering.seatMode,
+    numbering.stageSeatStarts,
+  );
+  const answerStudents = students.map((student) => ({
+    ...student,
+    seatNumber: seatNumbers[state.analysis.records.indexOf(student)],
+  }));
   const jsPDFClass = window.jspdf?.jsPDF;
   if (!jsPDFClass) {
     showAnswerSheetError("تعذّر تحميل مولّد ملفات PDF. أعد تحميل الصفحة ثم حاول مرة أخرى.");
@@ -2303,7 +2324,7 @@ async function handleAnswerSheetSubmit(event) {
   try {
     const result = await createAnswerSheetPdf({
       version,
-      students,
+      students: answerStudents,
       stageName,
       subject,
       schoolName,
