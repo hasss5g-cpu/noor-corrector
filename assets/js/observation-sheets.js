@@ -7,7 +7,7 @@
  * No student data leaves the browser.
  */
 
-import { EDUCATION_ADMINISTRATION, EDUCATION_UNIT } from "./engine.js?v=1.16.0";
+import { EDUCATION_ADMINISTRATION, EDUCATION_UNIT } from "./engine.js?v=1.17.0";
 
 export const REPORT_PAGE = Object.freeze({
   width: 794,
@@ -254,7 +254,7 @@ function drawHeader(ctx, page, options) {
   ctx.stroke();
   ctx.restore();
 
-  drawText(ctx, "كشف الرصد", width / 2, 200, {
+  drawText(ctx, options.title || "كشف الرصد", width / 2, 200, {
     weight: 700,
     size: 27,
     color: COLORS.pineDeep,
@@ -464,7 +464,7 @@ function drawSignatures(ctx) {
   });
 }
 
-function drawFooter(ctx, page) {
+function drawFooter(ctx, page, label = "كشف الرصد") {
   const { margin, width, footerRule, footerBaseline } = REPORT_PAGE;
   const left = margin;
   const right = width - margin;
@@ -489,7 +489,7 @@ function drawFooter(ctx, page) {
     color: COLORS.muted,
     align: "center",
   });
-  drawText(ctx, "كشف الرصد", right, footerBaseline, {
+  drawText(ctx, label, right, footerBaseline, {
     weight: 500,
     size: 11.2,
     color: COLORS.muted,
@@ -514,8 +514,209 @@ export function drawObservationPage(canvas, page, options) {
   drawHeader(ctx, page, options);
   drawTable(ctx, page);
   drawSignatures(ctx);
-  drawFooter(ctx, page);
+  drawFooter(ctx, page, options.title || "كشف الرصد");
   return canvas;
+}
+
+const ROLL_CALL_MAX_TABLE_BOTTOM = 930;
+const ROLL_CALL_BOUNDS = Object.freeze({
+  left: REPORT_PAGE.margin,
+  right: REPORT_PAGE.width - REPORT_PAGE.margin,
+  serialLeft: REPORT_PAGE.width - REPORT_PAGE.margin - 60,
+  nameLeft: REPORT_PAGE.width - REPORT_PAGE.margin - 360,
+  seatLeft: REPORT_PAGE.width - REPORT_PAGE.margin - 432,
+  signLeft: REPORT_PAGE.width - REPORT_PAGE.margin - 560,
+});
+
+function drawRollCallTable(ctx, page) {
+  const { tableTop, headerHeight, margin, width } = REPORT_PAGE;
+  const bounds = ROLL_CALL_BOUNDS;
+  const rows = page.students;
+  const bodyTop = tableTop + headerHeight;
+  const rowHeight = Math.min(24, (ROLL_CALL_MAX_TABLE_BOTTOM - bodyTop) / Math.max(rows.length, 1));
+  const tableBottom = bodyTop + rows.length * rowHeight;
+  const tableWidth = width - margin * 2;
+
+  ctx.save();
+  ctx.fillStyle = COLORS.pine;
+  ctx.fillRect(bounds.left, tableTop, tableWidth, headerHeight);
+  ctx.restore();
+
+  const headerY = tableTop + headerHeight / 2 + 4.2;
+  const headers = [
+    ["مسلسل", (bounds.serialLeft + bounds.right) / 2],
+    ["اسم الطالب", (bounds.nameLeft + bounds.serialLeft) / 2],
+    ["رقم الجلوس", (bounds.seatLeft + bounds.nameLeft) / 2],
+    ["التوقيع", (bounds.signLeft + bounds.seatLeft) / 2],
+    ["ملاحظات", (bounds.left + bounds.signLeft) / 2],
+  ];
+  for (const [label, centerX] of headers) {
+    drawText(ctx, label, centerX, headerY, {
+      weight: 600,
+      size: 12.2,
+      color: COLORS.headerText,
+      align: "center",
+      maxWidth: 125,
+      minSize: 9.4,
+    });
+  }
+
+  const nameSizeBase = Math.max(4.6, Math.min(13.1, rowHeight * 0.57));
+  const smallSize = Math.max(4.4, Math.min(11.4, rowHeight * 0.49));
+  const namePad = Math.max(4, Math.min(11, rowHeight * 0.42));
+  for (let index = 0; index < rows.length; index += 1) {
+    const record = rows[index];
+    const top = bodyTop + index * rowHeight;
+    if (index % 2 === 1) {
+      ctx.save();
+      ctx.fillStyle = COLORS.rowAlt;
+      ctx.fillRect(bounds.left, top, tableWidth, rowHeight);
+      ctx.restore();
+    }
+
+    const smallBaseline = top + rowHeight / 2 + smallSize * 0.34;
+    const nameBaseline = top + rowHeight / 2 + nameSizeBase * 0.33;
+    drawText(ctx, String(page.startSerial + index), (bounds.serialLeft + bounds.right) / 2, smallBaseline, {
+      weight: 600,
+      size: smallSize,
+      color: COLORS.inkSoft,
+      align: "center",
+      direction: "ltr",
+    });
+    drawText(ctx, record.name, bounds.serialLeft - namePad, nameBaseline, {
+      weight: 500,
+      size: nameSizeBase,
+      color: COLORS.ink,
+      align: "right",
+      direction: "rtl",
+      maxWidth: bounds.serialLeft - bounds.nameLeft - namePad * 2,
+      minSize: 4.4,
+    });
+    drawText(ctx, String(record.seatNumber ?? ""), (bounds.seatLeft + bounds.nameLeft) / 2, smallBaseline, {
+      weight: 600,
+      size: smallSize,
+      color: COLORS.inkSoft,
+      align: "center",
+      direction: "ltr",
+    });
+    // "التوقيع" and "ملاحظات" stay blank for handwriting.
+  }
+
+  ctx.save();
+  ctx.strokeStyle = COLORS.rowLine;
+  ctx.lineWidth = 0.8;
+  for (let index = 0; index <= rows.length; index += 1) {
+    const y = bodyTop + index * rowHeight;
+    ctx.beginPath();
+    ctx.moveTo(bounds.left, y);
+    ctx.lineTo(bounds.right, y);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  for (const x of [bounds.signLeft, bounds.seatLeft, bounds.nameLeft, bounds.serialLeft]) {
+    ctx.moveTo(x, tableTop);
+    ctx.lineTo(x, tableBottom);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = "#aebfb6";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(bounds.left, tableTop, tableWidth, headerHeight + rows.length * rowHeight);
+  ctx.strokeStyle = COLORS.gold;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(bounds.left, bodyTop);
+  ctx.lineTo(bounds.right, bodyTop);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawDottedField(ctx, label, rightX, endX, baseline) {
+  drawText(ctx, label, rightX, baseline, {
+    weight: 600,
+    size: 12.3,
+    color: COLORS.inkSoft,
+    align: "right",
+  });
+  ctx.save();
+  setFont(ctx, 600, 12.3);
+  const labelWidth = ctx.measureText(label).width;
+  ctx.fillStyle = "#73877d";
+  for (let x = rightX - labelWidth - 8; x >= endX; x -= 4.4) {
+    ctx.beginPath();
+    ctx.arc(x, baseline - 3.15, 0.82, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawRollCallSignatures(ctx) {
+  for (const baseline of [977, 1018]) {
+    drawDottedField(ctx, "اسم الملاحظ /", 750, 372, baseline);
+    drawDottedField(ctx, "التوقيع /", 360, 44, baseline);
+  }
+}
+
+/**
+ * Draw a roll-call sheet page. One page covers one class and has columns:
+ * serial, student name, seat number, signature, notes — plus two observer
+ * name/signature blocks at the bottom.
+ */
+export function drawRollCallPage(canvas, page, options) {
+  const scale = options.scale || REPORT_RENDER_SCALE;
+  canvas.width = Math.round(REPORT_PAGE.width * scale);
+  canvas.height = Math.round(REPORT_PAGE.height * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, REPORT_PAGE.width, REPORT_PAGE.height);
+  drawHeader(ctx, page, { ...options, title: "كشف المناداة" });
+  drawRollCallTable(ctx, page);
+  drawRollCallSignatures(ctx);
+  drawFooter(ctx, page, "كشف المناداة");
+  return canvas;
+}
+
+export async function createRollCallPdf(options) {
+  if (!options.jsPDF) throw new Error("jsPDF is not available");
+  await ensureObservationFonts();
+  const pages = paginateObservationGroups(options.groups);
+  if (!pages.length) throw new Error("No students to draw");
+
+  const pdf = new options.jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+    compress: true,
+  });
+  const first = pages[0];
+  pdf.setProperties({
+    title: `كشف المناداة - ${first.group.classLabel} - ${options.subject}`,
+    subject: `كشوف المناداة للعام الدراسي ${options.academicYear}هـ`,
+    author: "مساند ريمارك omr",
+    creator: "مساند ريمارك omr — مولّد كشوف المناداة",
+    keywords: "كشف المناداة, الحضور, التوقيع, مساند ريمارك omr",
+  });
+
+  const canvas = document.createElement("canvas");
+  for (let index = 0; index < pages.length; index += 1) {
+    const page = pages[index];
+    options.onProgress?.(index + 1, pages.length);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    drawRollCallPage(canvas, page, { ...options, scale: REPORT_RENDER_SCALE });
+    const imageData = canvas.toDataURL("image/jpeg", 0.95);
+    if (index === 0) {
+      pdf.addImage(imageData, "JPEG", 0, 0, 210, 297, undefined, "FAST");
+    } else {
+      pdf.addPage("a4", "portrait");
+      pdf.addImage(imageData, "JPEG", 0, 0, 210, 297, undefined, "FAST");
+    }
+  }
+  canvas.width = 1;
+  canvas.height = 1;
+  return pdf.output("blob");
 }
 
 /**

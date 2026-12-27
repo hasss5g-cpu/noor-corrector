@@ -26,6 +26,7 @@ import {
   parseGuidanceRows,
   normalizeSeatMode,
   normalizeSeatStart,
+  rollCallFileName,
   seatNumberSequence,
   stageOutputFileName,
   stageNameFromCode,
@@ -698,6 +699,25 @@ test("observationFileName produces safe Arabic names for single and combined she
   assert.equal(
     observationFileName({ stageName: "__all__", classNumber: "1", subject: "علوم", allStages: true }),
     "كشوف الرصد - كل المراحل - الفصل 1 - علوم.pdf",
+  );
+});
+
+test("rollCallFileName mirrors the observation-sheet scopes and uses roll-call wording", () => {
+  assert.equal(
+    rollCallFileName({ stageName: "أول متوسط", classLabel: "أول متوسط - 1", subject: "رياضيات" }),
+    "كشف المناداة - أول متوسط - 1 - رياضيات.pdf",
+  );
+  assert.equal(
+    rollCallFileName({ stageName: "أول متوسط", subject: "رياضيات", allClasses: true }),
+    "كشوف المناداة - أول متوسط - رياضيات.pdf",
+  );
+  assert.equal(
+    rollCallFileName({ stageName: "__all__", subject: "رياضيات", allClasses: true, allStages: true }),
+    "كشوف المناداة - كل المراحل - رياضيات.pdf",
+  );
+  assert.equal(
+    rollCallFileName({ stageName: "__all__", classNumber: "1", subject: "علوم", allStages: true }),
+    "كشوف المناداة - كل المراحل - الفصل 1 - علوم.pdf",
   );
 });
 

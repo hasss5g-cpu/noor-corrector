@@ -239,6 +239,28 @@ export function observationFileName({
     : `كشف الرصد - ${safeClass} - ${safeSubject}.pdf`;
 }
 
+export function rollCallFileName({
+  stageName,
+  classLabel = "",
+  classNumber = "",
+  subject,
+  allClasses = false,
+  allStages = false,
+}) {
+  const safeSubject = safeFileNamePart(subject, "مادة");
+  if (allStages) {
+    const scope = allClasses
+      ? "كل المراحل"
+      : `كل المراحل - الفصل ${safeFileNamePart(classNumber, "غير محدد")}`;
+    return `كشوف المناداة - ${scope} - ${safeSubject}.pdf`;
+  }
+  const safeStage = safeFileNamePart(stageName, "مرحلة");
+  const safeClass = safeFileNamePart(classLabel, "صف");
+  return allClasses
+    ? `كشوف المناداة - ${safeStage} - ${safeSubject}.pdf`
+    : `كشف المناداة - ${safeClass} - ${safeSubject}.pdf`;
+}
+
 /** A comparison-only key: it never changes the value written to the output. */
 export function nameMatchKey(value) {
   return String(value ?? "")

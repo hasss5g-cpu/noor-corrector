@@ -35,7 +35,7 @@
   <link rel="preload" href="./assets/fonts/alexandria-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/plex-arabic-600.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./assets/css/styles.css?v=1.16.0">
+  <link rel="stylesheet" href="./assets/css/styles.css?v=1.17.0">
 </head>
 <body>
   <a class="skip-link" href="#main">تخطَّ إلى المحتوى الرئيسي</a>
@@ -90,7 +90,7 @@
 
       <nav class="site-nav" aria-label="التنقل الرئيسي">
         <a href="#tool">التحويل</a>
-        <a href="#reports">كشوف الرصد</a>
+        <a href="#reports">كشوف الرصد والمناداة</a>
         <a href="https://github.com/hasss5g-cpu/noor-corrector" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </div>
@@ -395,17 +395,17 @@
         <div class="section-heading">
           <div>
             <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> الخطوة الثانية</p>
-            <h2 id="reports-title">كشوف الرصد</h2>
+            <h2 id="reports-title">كشوف الرصد والمناداة</h2>
           </div>
-          <p class="section-heading__lead">اختر المرحلة والصف والمادة، ثم نزّل كشف الرصد أو اطبع جميع صفوف المرحلة.</p>
+          <p class="section-heading__lead">اختر المرحلة والصف والمادة، ثم نزّل كشف الرصد وكشوف المناداة أو اطبع جميع صفوف المرحلة.</p>
         </div>
 
         <div class="observation-panel" id="observationPanel" data-state="locked">
           <div class="observation-empty" id="observationEmpty">
             <span class="observation-empty__icon" aria-hidden="true"><svg class="icon"><use href="#i-printer"></use></svg></span>
-            <p class="eyebrow">كشوف الرصد</p>
+            <p class="eyebrow">كشوف الرصد والمناداة</p>
             <h3>ارفع قاعدة الإرشاد أولًا</h3>
-            <p>بعد قراءة القاعدة بنجاح، ستظهر هنا اختيارات المرحلة والصف والمادة لتنزيل كشف الرصد.</p>
+            <p>بعد قراءة القاعدة بنجاح، ستظهر هنا اختيارات المرحلة والصف والمادة لتنزيل كشف الرصد وكشوف المناداة.</p>
             <a class="btn btn--lime" href="#tool">
               الذهاب إلى مساحة العمل
               <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
@@ -424,14 +424,14 @@
               <div class="observation-form__head">
                 <span class="observation-kicker">
                   <svg class="icon" aria-hidden="true"><use href="#i-printer"></use></svg>
-                  مولّد كشوف الرصد
+                  مولّد كشوف الرصد والمناداة
                 </span>
                 <span class="year-chip" id="observationYearChip">
                   <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>
                   <span id="observationYearText">العام الدراسي / 1448هـ</span>
                 </span>
               </div>
-              <h3>جهّز كشف الرصد</h3>
+              <h3>جهّز كشوف الرصد والمناداة</h3>
               <p>اختر المرحلة والفصل والمادة. يظهر الكشف بالترتيب نفسه الوارد في قاعدتك، دون تغيير؛ واختيار «الكل» يضم جميع الفصول أو المراحل.</p>
 
               <form id="observationForm" novalidate>
@@ -475,6 +475,11 @@
                     <span class="btn__spinner" aria-hidden="true"></span>
                     <svg class="icon btn__idle-icon" aria-hidden="true"><use href="#i-download"></use></svg>
                     <span id="observationDownloadText">تنزيل كشوف الرصد</span>
+                  </button>
+                  <button class="btn btn--soft btn--report btn--report-rollcall" id="rollCallDownloadBtn" type="button" disabled>
+                    <span class="btn__spinner" aria-hidden="true"></span>
+                    <svg class="icon btn__idle-icon" aria-hidden="true"><use href="#i-users"></use></svg>
+                    <span id="rollCallDownloadText">تنزيل كشوف المناداة</span>
                   </button>
                   <button class="btn btn--soft btn--report btn--report-print" id="observationPrintBtn" type="button" disabled>
                     <span class="btn__spinner" aria-hidden="true"></span>
@@ -525,7 +530,7 @@
   <footer class="site-footer site-footer--simple">
     <div class="container site-footer__simple">
       <span>© <span id="year">2026</span> مساند ريمارك omr — أداة مستقلة غير تابعة لوزارة التعليم أو نظام نور أو ريمارك.</span>
-      <span><a href="https://github.com/hasss5g-cpu/noor-corrector" target="_blank" rel="noopener noreferrer">المصدر على GitHub</a> · يعمل محليًا بالكامل · الإصدار 1.16.0</span>
+      <span><a href="https://github.com/hasss5g-cpu/noor-corrector" target="_blank" rel="noopener noreferrer">المصدر على GitHub</a> · يعمل محليًا بالكامل · الإصدار 1.17.0</span>
     </div>
   </footer>
 
@@ -613,6 +618,6 @@
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/exceljs.min.js"></script>
   <script src="./vendor/jspdf.umd.min.js"></script>
-  <script type="module" src="./assets/js/app.js?v=1.16.0"></script>
+  <script type="module" src="./assets/js/app.js?v=1.17.0"></script>
 </body>
 </html>

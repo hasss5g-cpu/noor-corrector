@@ -17,23 +17,25 @@ import {
   observationGroupsFor,
   normalizeSeatMode,
   normalizeSeatStart,
+  rollCallFileName,
   seatNumberSequence,
   stageOutputFileName,
-} from "./engine.js?v=1.16.0";
+} from "./engine.js?v=1.17.0";
 import {
   createObservationPdf,
   createObservationPrintDocument,
+  createRollCallPdf,
   drawObservationPage,
   ensureObservationFonts,
   loadImageAsset,
   paginateObservationGroups,
-} from "./observation-sheets.js?v=1.16.0";
+} from "./observation-sheets.js?v=1.17.0";
 import {
   ANSWER_SHEET_DEFAULTS,
   answerSheetFileName,
   createAnswerSheetPdf,
   normalizeAnswerSheetCounts,
-} from "./answer-sheets.js?v=1.16.0";
+} from "./answer-sheets.js?v=1.17.0";
 import {
   clearSavedWorkspace,
   loadSavedWorkspaceFile,
@@ -42,7 +44,7 @@ import {
   saveWorkspaceFile,
   writeSavedSeatMode,
   writeSavedSeatStart,
-} from "./browser-storage.js?v=1.16.0";
+} from "./browser-storage.js?v=1.17.0";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -136,6 +138,8 @@ const els = {
   observationPeriod: $("#observationPeriod"),
   observationDownloadBtn: $("#observationDownloadBtn"),
   observationDownloadText: $("#observationDownloadText"),
+  rollCallDownloadBtn: $("#rollCallDownloadBtn"),
+  rollCallDownloadText: $("#rollCallDownloadText"),
   observationPrintBtn: $("#observationPrintBtn"),
   observationPrintText: $("#observationPrintText"),
   observationButtonNote: $("#observationButtonNote"),
@@ -1015,7 +1019,7 @@ function buildPreviewDocument(
   seatMode = DEFAULT_SEAT_MODE,
 ) {
   const seatNumbers = seatNumberSequence(analysis.records, seatStart, seatMode);
-  const previewStyles = new URL("./assets/css/preview.css?v=1.16.0", window.location.href).href;
+  const previewStyles = new URL("./assets/css/preview.css?v=1.17.0", window.location.href).href;
   const logoSvg = [
     '<svg viewBox="0 0 48 48" role="img" aria-hidden="true">',
     '<rect width="48" height="48" rx="14" fill="#ddf29a"/>',
@@ -1513,6 +1517,7 @@ function observationPrintLabel(selection) {
 function updateObservationButtonState() {
   if (!els.observationBuilder || els.observationBuilder.hidden) {
     els.observationDownloadBtn.disabled = true;
+    els.rollCallDownloadBtn.disabled = true;
     els.observationPrintBtn.disabled = true;
     return;
   }
@@ -1529,17 +1534,22 @@ function updateObservationButtonState() {
   const printReady = canUseSheets && hasGroups;
   const busy = state.reportBusy;
   const downloadBusy = busy && state.reportAction === "download";
+  const rollCallBusy = busy && state.reportAction === "rollcall";
   const printBusy = busy && state.reportAction === "print";
 
   els.observationDownloadBtn.disabled = busy || !downloadReady;
+  els.rollCallDownloadBtn.disabled = busy || !downloadReady;
   els.observationPrintBtn.disabled = busy || !printReady;
   els.observationDownloadBtn.classList.toggle("is-busy", downloadBusy);
+  els.rollCallDownloadBtn.classList.toggle("is-busy", rollCallBusy);
   els.observationPrintBtn.classList.toggle("is-busy", printBusy);
   els.observationDownloadBtn.setAttribute("aria-busy", downloadBusy ? "true" : "false");
+  els.rollCallDownloadBtn.setAttribute("aria-busy", rollCallBusy ? "true" : "false");
   els.observationPrintBtn.setAttribute("aria-busy", printBusy ? "true" : "false");
   if (busy) return;
 
   els.observationDownloadText.textContent = "تنزيل كشوف الرصد";
+  els.rollCallDownloadText.textContent = "تنزيل كشوف المناداة";
   els.observationPrintText.textContent = observationPrintLabel(selection);
   els.observationPrintBtn.title = selection.allStages
     ? "يطبع كشوف جميع المراحل المختارة بالمادة والفترة الحاليتين."
@@ -1568,6 +1578,9 @@ function updateObservationButtonState() {
       ? "اختر المادة والفصل أولًا."
       : "مولّد PDF غير متاح."
     : "";
+  els.rollCallDownloadBtn.title = !downloadReady
+    ? "اختر المادة والفصل أولًا."
+    : "كشوف المناداة: مسلسل، اسم الطالب، رقم الجلوس، التوقيع، ملاحظات، مع اسم الملاحظ والتوقيع مرتين في الأسفل.";
   els.observationButtonNote.textContent = note;
 }
 
@@ -1617,6 +1630,7 @@ function updateObservationReportUI() {
     els.observationPanel.dataset.state = "locked";
     els.reportResult.hidden = true;
     els.observationDownloadBtn.disabled = true;
+    els.rollCallDownloadBtn.disabled = true;
     els.observationPrintBtn.disabled = true;
     return;
   }
@@ -1628,6 +1642,7 @@ function updateObservationReportUI() {
     els.observationPanel.dataset.state = "blocked";
     els.reportResult.hidden = true;
     els.observationDownloadBtn.disabled = true;
+    els.rollCallDownloadBtn.disabled = true;
     els.observationPrintBtn.disabled = true;
     if (!analysis.meta?.schoolName) {
       els.observationBlockedTitle.textContent = "اسم المدرسة غير موجود";
@@ -1739,6 +1754,110 @@ async function handleObservationDownload(event) {
     console.error("Could not create observation sheet PDF:", error);
     showToast("تعذّر تجهيز كشف الرصد. حاول مرة أخرى.", 4400);
     announce("تعذّر تجهيز كشف الرصد. حاول مرة أخرى.");
+  } finally {
+    state.reportBusy = false;
+    state.reportAction = null;
+    els.changeFileBtn.disabled = false;
+    els.removeFileBtn.disabled = false;
+    updateObservationButtonState();
+  }
+}
+
+async function handleRollCallDownload() {
+  if (state.reportBusy || !state.analysis?.canGenerate || !state.analysis.meta?.schoolName) return;
+
+  const selection = getObservationSelection();
+  if (!selection.subject) {
+    showToast("اختر المادة أولًا لإعداد كشوف المناداة.", 3200);
+    els.observationSubject.focus();
+    return;
+  }
+  const groups = observationGroupsFor(state.analysis.records, {
+    stageName: selection.stageName,
+    classNumber: selection.classNumber,
+  });
+  if (!groups.length) {
+    showToast("اختر الفصل أولًا لإعداد كشوف المناداة.", 3200);
+    els.observationClass.focus();
+    return;
+  }
+  const jsPDFClass = window.jspdf?.jsPDF;
+  if (!jsPDFClass) {
+    showToast("تعذّر تحميل مولّد ملفات PDF. أعد تحميل الصفحة ثم حاول مرة أخرى.", 4200);
+    return;
+  }
+  if (readSeatStart() === null) {
+    showToast(els.seatStartError.textContent || "صحّح بداية رقم الجلوس أولًا.", 4200);
+    els.seatStartInput.focus();
+    return;
+  }
+  readSeatMode();
+
+  const seatNumbers = seatNumberSequence(state.analysis.records, state.seatStart, state.seatMode);
+  const seatByRecord = new Map(state.analysis.records.map((record, index) => [record, seatNumbers[index]]));
+  const rollCallGroups = groups.map((group) => ({
+    ...group,
+    students: group.students.map((student) => ({ ...student, seatNumber: seatByRecord.get(student) })),
+  }));
+  const isBundle = selection.allClasses || selection.allStages || rollCallGroups.length > 1;
+  const pages = paginateObservationGroups(rollCallGroups);
+
+  state.reportBusy = true;
+  state.reportAction = "rollcall";
+  els.reportResult.hidden = true;
+  els.changeFileBtn.disabled = true;
+  els.removeFileBtn.disabled = true;
+  updateObservationButtonState();
+  els.rollCallDownloadText.textContent =
+    pages.length > 1 ? `جارٍ تجهيز الصفحة 1 من ${formatNumber(pages.length)}…` : "جارٍ تجهيز كشف المناداة…";
+  announce(isBundle ? "جارٍ تجهيز كشوف المناداة." : "جارٍ تجهيز كشف المناداة.");
+  await nextPaint();
+
+  try {
+    const logo = await getObservationLogo();
+    const academicYear = hijriYearFor(new Date());
+    const fileName = rollCallFileName({
+      stageName: selection.stageName,
+      classLabel: groups[0].classLabel,
+      classNumber: selection.classNumber,
+      subject: selection.subject,
+      allClasses: selection.allClasses,
+      allStages: selection.allStages,
+    });
+    const blob = await createRollCallPdf({
+      groups: rollCallGroups,
+      schoolName: state.analysis.meta.schoolName,
+      subject: selection.subject,
+      period: selection.period,
+      academicYear,
+      logo,
+      jsPDF: jsPDFClass,
+      onProgress: (done, total) => {
+        els.rollCallDownloadText.textContent =
+          total > 1 ? `جارٍ تجهيز الصفحة ${formatNumber(done)} من ${formatNumber(total)}…` : "جارٍ تجهيز كشف المناداة…";
+      },
+    });
+
+    const url = URL.createObjectURL(blob);
+    state.objectUrls.add(url);
+    triggerDownload(url, fileName);
+
+    const totalStudents = rollCallGroups.reduce((sum, group) => sum + group.students.length, 0);
+    els.reportResultTitle.textContent = isBundle ? "تم تنزيل كشوف المناداة" : "تم تنزيل كشف المناداة";
+    els.reportResultMeta.textContent = `${fileName} · ${studentCountPhrase(totalStudents)} · ${pagesCountPhrase(
+      pages.length,
+    )} · ${formatBytes(blob.size)}`;
+    els.reportResult.hidden = false;
+    showToast(isBundle ? "بدأ تنزيل كشوف المناداة." : "بدأ تنزيل كشف المناداة.", 3600);
+    announce(
+      `تم تجهيز ${isBundle ? "كشوف المناداة" : "كشف المناداة"} وبدأ تنزيله. ${
+        isBundle ? formatNumber(rollCallGroups.length) + " كشفًا" : rollCallGroups[0].classLabel
+      }.`,
+    );
+  } catch (error) {
+    console.error("Could not create roll-call sheet PDF:", error);
+    showToast("تعذّر تجهيز كشوف المناداة. حاول مرة أخرى.", 4400);
+    announce("تعذّر تجهيز كشوف المناداة. حاول مرة أخرى.");
   } finally {
     state.reportBusy = false;
     state.reportAction = null;
@@ -2172,6 +2291,7 @@ function boot() {
   els.observationSubject.addEventListener("change", () => onObservationSelectionChange());
   els.observationPeriod.addEventListener("change", () => onObservationSelectionChange());
   els.observationForm.addEventListener("submit", handleObservationDownload);
+  els.rollCallDownloadBtn.addEventListener("click", handleRollCallDownload);
   els.observationPrintBtn.addEventListener("click", handleObservationPrint);
 
   els.answerSheetOpenBtn.addEventListener("click", openAnswerSheetDialog);
