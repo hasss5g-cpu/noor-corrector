@@ -1,6 +1,7 @@
 import {
   DEFAULT_SEAT_MODE,
   DEFAULT_SEAT_START,
+  DEFAULT_STAGE_SEAT_STARTS,
   MAX_SEAT_START,
   OUTPUT_ALL_STAGES_FILENAME,
   OUTPUT_FILENAME,
@@ -20,7 +21,7 @@ import {
   rollCallFileName,
   seatNumberSequence,
   stageOutputFileName,
-} from "./engine.js?v=1.22.0";
+} from "./engine.js?v=1.23.0";
 import {
   createObservationPdf,
   createObservationPrintDocument,
@@ -29,22 +30,25 @@ import {
   ensureObservationFonts,
   loadImageAsset,
   paginateObservationGroups,
-} from "./observation-sheets.js?v=1.22.0";
+} from "./observation-sheets.js?v=1.23.0";
 import {
   answerSheetFileName,
   createAnswerSheetPdf,
-} from "./answer-sheets.js?v=1.22.0";
+} from "./answer-sheets.js?v=1.23.0";
 import {
   clearSavedWorkspace,
+  hasCurrentSeatPreferences,
   loadSavedWorkspaceFile,
+  markSeatPreferencesCurrent,
   readSavedSeatMode,
   readSavedStageSeatStarts,
   readSavedSeatStart,
+  removeSavedSeatPreferences,
   saveWorkspaceFile,
   writeSavedSeatMode,
   writeSavedStageSeatStarts,
   writeSavedSeatStart,
-} from "./browser-storage.js?v=1.22.0";
+} from "./browser-storage.js?v=1.23.0";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -52,6 +56,7 @@ const OBSERVATION_LOGO_URL = new URL("./assets/img/moe-logo.png", window.locatio
 const OBSERVATION_PREVIEW_SCALE = 1.5;
 const NUMBER_FORMAT = new Intl.NumberFormat("ar-SA-u-nu-latn");
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const INITIAL_SEAT_MODE = "perStage";
 const MANUAL_SUBJECT_VALUE = "__manual__";
 const MANUAL_SUBJECT_LABEL = "تترك للتعبئة اليدوية";
 const MANUAL_SUBJECT_FILE_LABEL = "تعبئة يدوية";
@@ -194,9 +199,9 @@ const state = {
   generated: null,
   previewRows: [],
   seatStart: 1,
-  seatStageStarts: Object.fromEntries(STAGE_ORDER.map((stageName) => [stageName, DEFAULT_SEAT_START])),
+  seatStageStarts: { ...DEFAULT_STAGE_SEAT_STARTS },
   seatStageStartsCustomized: false,
-  seatMode: "continuous",
+  seatMode: INITIAL_SEAT_MODE,
   objectUrls: new Set(),
   dragDepth: 0,
   reportLogo: null,
@@ -381,8 +386,8 @@ function enterUploadAttempt() {
   els.previewSearch.value = "";
   clearSeatStartError();
   setSeatStartValue(DEFAULT_SEAT_START);
-  setSeatStageStartsValue(defaultStageSeatStarts(DEFAULT_SEAT_START));
-  setSeatModeValue(DEFAULT_SEAT_MODE);
+  setSeatStageStartsValue(defaultStageSeatStarts());
+  setSeatModeValue(INITIAL_SEAT_MODE);
   els.previewBody.replaceChildren();
   hideErrorBox();
   hideBlockingBox();
@@ -647,8 +652,10 @@ function refreshPreviewSeatNumbers() {
   if (els.previewSearch.value.trim()) filterPreview();
 }
 
-function defaultStageSeatStarts(seatStart = DEFAULT_SEAT_START) {
-  return Object.fromEntries(STAGE_ORDER.map((stageName) => [stageName, seatStart]));
+function defaultStageSeatStarts() {
+  return Object.fromEntries(
+    STAGE_ORDER.map((stageName) => [stageName, DEFAULT_STAGE_SEAT_STARTS[stageName] ?? DEFAULT_SEAT_START]),
+  );
 }
 
 function clearSeatStartError() {
@@ -666,7 +673,7 @@ function syncSeatStartFieldsVisibility() {
 function setSeatStageStartsValue(values, { customized = false } = {}) {
   const next = {};
   for (const { stageName, input } of SEAT_STAGE_START_FIELDS) {
-    const value = values?.[stageName] ?? DEFAULT_SEAT_START;
+    const value = values?.[stageName] ?? DEFAULT_STAGE_SEAT_STARTS[stageName] ?? DEFAULT_SEAT_START;
     next[stageName] = value;
     input.value = String(value);
     input.removeAttribute("aria-invalid");
@@ -987,7 +994,7 @@ async function handleFile(file, options = {}) {
     if (options.restoredStageSeatStarts) {
       setSeatStageStartsValue(options.restoredStageSeatStarts, { customized: true });
     } else if (!state.seatStageStartsCustomized) {
-      setSeatStageStartsValue(defaultStageSeatStarts(state.seatStart ?? DEFAULT_SEAT_START));
+      setSeatStageStartsValue(defaultStageSeatStarts());
     }
     state.analysis = analysis;
     renderReview();
@@ -1074,7 +1081,7 @@ async function restoreSavedWorkspaceFile() {
     }
 
     const savedSeatStart = readSavedSeatStart() ?? DEFAULT_SEAT_START;
-    const savedSeatMode = readSavedSeatMode() ?? DEFAULT_SEAT_MODE;
+    const savedSeatMode = readSavedSeatMode() ?? INITIAL_SEAT_MODE;
     const savedStageSeatStarts = readSavedStageSeatStarts();
     await handleFile(file, {
       fromRestore: true,
@@ -1139,7 +1146,7 @@ function buildPreviewDocument(
   stageSeatStarts = null,
 ) {
   const seatNumbers = seatNumberSequence(analysis.records, seatStart, seatMode, stageSeatStarts);
-  const previewStyles = new URL("./assets/css/preview.css?v=1.22.0", window.location.href).href;
+  const previewStyles = new URL("./assets/css/preview.css?v=1.23.0", window.location.href).href;
   const logoSvg = [
     '<svg viewBox="0 0 48 48" role="img" aria-hidden="true">',
     '<rect width="48" height="48" rx="14" fill="#ddf29a"/>',
@@ -2398,9 +2405,6 @@ function boot() {
   els.previewSearch.addEventListener("input", filterPreview);
   els.seatStartInput.addEventListener("input", () => {
     const seatStart = readSeatStart();
-    if (seatStart !== null && !state.seatStageStartsCustomized) {
-      setSeatStageStartsValue(defaultStageSeatStarts(seatStart));
-    }
     refreshPreviewSeatNumbers();
     if (seatStart !== null) writeSavedSeatStart(seatStart);
   });
@@ -2420,7 +2424,7 @@ function boot() {
     readSeatMode();
     clearSeatStartError();
     if (state.seatMode === "perStage" && !state.seatStageStartsCustomized) {
-      setSeatStageStartsValue(defaultStageSeatStarts(state.seatStart ?? DEFAULT_SEAT_START));
+      setSeatStageStartsValue(defaultStageSeatStarts());
     }
     readSeatNumbering();
     refreshPreviewSeatNumbers();
@@ -2528,6 +2532,13 @@ function boot() {
   syncHeader();
 
   window.addEventListener("beforeunload", releaseObjectUrls);
+  // One-time migration for the new automatic per-stage seat numbering.
+  // Older saved mode/start preferences are discarded once so every stage gets
+  // its new default (10001 / 20001 / 30001); later user edits persist normally.
+  if (!hasCurrentSeatPreferences()) {
+    removeSavedSeatPreferences();
+    markSeatPreferencesCurrent();
+  }
   void restoreSavedWorkspaceFile();
 
   // Preload the report fonts/logo so the first live preview is immediate.

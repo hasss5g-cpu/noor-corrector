@@ -11,6 +11,11 @@ export const OUTPUT_SHEET_NAME = "قاعدة التصحيح الآلي";
 export const OUTPUT_HEADERS = ["رقم الطالب", "الاسم", "الصف", "رقم الجلوس"];
 export const DEFAULT_SEAT_START = 1;
 export const DEFAULT_SEAT_MODE = "continuous";
+export const DEFAULT_STAGE_SEAT_STARTS = Object.freeze({
+  "أول متوسط": 10001,
+  "ثاني متوسط": 20001,
+  "ثالث متوسط": 30001,
+});
 export const SEAT_NUMBERING_MODES = Object.freeze(["continuous", "perStage"]);
 export const MAX_SEAT_START = 999999;
 export const OUTPUT_ALL_STAGES_FILENAME = "قاعدة التصحيح الآلي - كل المراحل.xlsx";

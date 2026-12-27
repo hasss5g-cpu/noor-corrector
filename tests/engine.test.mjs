@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import {
   DEFAULT_SEAT_MODE,
   DEFAULT_SEAT_START,
+  DEFAULT_STAGE_SEAT_STARTS,
   GuidanceInputError,
   MAX_SEAT_START,
   OUTPUT_ALL_STAGES_FILENAME,
@@ -414,6 +415,11 @@ test("buildCorrectionWorkbook writes one styled RTL sheet with the exact request
 test("seat numbering defaults, modes, and invalid values are validated", () => {
   assert.equal(DEFAULT_SEAT_MODE, "continuous");
   assert.equal(DEFAULT_SEAT_START, 1);
+  assert.deepEqual(DEFAULT_STAGE_SEAT_STARTS, {
+    "أول متوسط": 10001,
+    "ثاني متوسط": 20001,
+    "ثالث متوسط": 30001,
+  });
   assert.equal(MAX_SEAT_START, 999999);
   assert.equal(normalizeSeatStart(), 1);
   assert.equal(normalizeSeatStart("1001"), 1001);
@@ -431,6 +437,13 @@ test("seat numbering defaults, modes, and invalid values are validated", () => {
   ];
   assert.deepEqual(seatNumberSequence(stages, 17, "perStage"), [17, 17, 18, 17, 18]);
   assert.deepEqual(seatNumberSequence(stages, 17, "continuous"), [17, 18, 19, 20, 21]);
+  assert.deepEqual(seatNumberSequence(stages, 1, "perStage", DEFAULT_STAGE_SEAT_STARTS), [
+    10001,
+    20001,
+    10002,
+    30001,
+    20002,
+  ]);
   assert.throws(() => normalizeSeatStart("0"), /عددًا صحيحًا/);
   assert.throws(() => normalizeSeatStart("1.5"), /عددًا صحيحًا/);
   assert.throws(() => normalizeSeatStart("abc"), /عددًا صحيحًا/);

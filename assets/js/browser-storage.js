@@ -12,6 +12,8 @@ const CURRENT_KEY = "current";
 const SEAT_START_KEY = "noor-corrector.seat-start";
 const SEAT_STAGE_STARTS_KEY = "noor-corrector.seat-stage-starts";
 const SEAT_MODE_KEY = "noor-corrector.seat-mode";
+const SEAT_PREFERENCES_VERSION_KEY = "noor-corrector.seat-preferences-version";
+const SEAT_PREFERENCES_VERSION = "2";
 const SEAT_STAGE_NAMES = ["أول متوسط", "ثاني متوسط", "ثالث متوسط"];
 
 let databasePromise = null;
@@ -134,6 +136,22 @@ export function writeSavedSeatMode(value) {
     window.localStorage.setItem(SEAT_MODE_KEY, value);
   } catch {
     // A browser may block localStorage (private mode); the in-memory value still works.
+  }
+}
+
+export function hasCurrentSeatPreferences() {
+  try {
+    return window.localStorage.getItem(SEAT_PREFERENCES_VERSION_KEY) === SEAT_PREFERENCES_VERSION;
+  } catch {
+    return false;
+  }
+}
+
+export function markSeatPreferencesCurrent() {
+  try {
+    window.localStorage.setItem(SEAT_PREFERENCES_VERSION_KEY, SEAT_PREFERENCES_VERSION);
+  } catch {
+    // Ignore storage access restrictions.
   }
 }
 
