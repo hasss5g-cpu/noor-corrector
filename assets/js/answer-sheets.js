@@ -15,14 +15,16 @@ const PAGE = Object.freeze({ width: 794, height: 1123 });
 const TEMPLATE_WIDTH = 1654;
 const TEMPLATE_HEIGHT = 2339;
 // The complete English template is 1654×2481 at 200 dpi. It is fitted inside
-// the A4 canvas at 1600×2400 with 27px side margins so Q5 Writing and its
-// score bubbles stay on the page. Dynamic fields use the same transform.
+// the A4 canvas at 1600×2400 with 27px side margins and moved 30px upward to
+// reduce the top whitespace while keeping Q5 Writing and its score bubbles on
+// the page. Dynamic fields use the same transform.
 const EN_TEMPLATE_SCALE = 1600 / TEMPLATE_WIDTH;
 const EN_TEMPLATE_X_OFFSET = (27 * PAGE.width) / TEMPLATE_WIDTH;
+const EN_TEMPLATE_Y_OFFSET = (-30 * PAGE.height) / TEMPLATE_HEIGHT;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.25.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.25.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.26.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.26.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
@@ -338,7 +340,7 @@ function drawAnswerSheetPage(canvas, templateImage, version, student, subject, s
   ctx.drawImage(templateImage, 0, 0, PAGE.width, PAGE.height);
   if (version === "en") {
     ctx.save();
-    ctx.translate(EN_TEMPLATE_X_OFFSET, 0);
+    ctx.translate(EN_TEMPLATE_X_OFFSET, EN_TEMPLATE_Y_OFFSET);
     ctx.scale(EN_TEMPLATE_SCALE, EN_TEMPLATE_SCALE);
   }
   drawStudentHeader(ctx, student, subject, schoolName, version);
