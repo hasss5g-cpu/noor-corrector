@@ -15,8 +15,8 @@ const TEMPLATE_WIDTH = 1654;
 const TEMPLATE_HEIGHT = 2339;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.21.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.21.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.22.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.22.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
@@ -67,6 +67,67 @@ function x(sourceX) {
 
 function y(sourceY) {
   return (sourceY * PAGE.height) / TEMPLATE_HEIGHT;
+}
+
+const LABEL_FONT = '700 14px Arial, "IBM Plex Sans Arabic", Tahoma, sans-serif';
+const STRIP_BASELINES = Object.freeze({ ar: 395.8, en: 400 });
+const ESSAY_LINE_COUNT = 13;
+
+function drawDottedRule(ctx, startSourceX, endSourceX, centerYSource, count) {
+  const startX = x(startSourceX);
+  const endX = x(endSourceX);
+  const centerY = y(centerYSource);
+  ctx.save();
+  ctx.fillStyle = "#000000";
+  for (let index = 0; index < count; index += 1) {
+    const dotX = startX + ((endX - startX) * index) / (count - 1);
+    ctx.beginPath();
+    ctx.arc(dotX, centerY, 0.55, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawSignatureStrip(ctx, version) {
+  // Redraw the labels and dotted rulers as one aligned row. In the supplied
+  // Arabic form the name label was 16px lower and the signed colon wrapped.
+  ctx.save();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(x(60), y(360), x(920) - x(60), y(445) - y(360));
+  ctx.restore();
+
+  const baselineSource = STRIP_BASELINES[version];
+  ctx.save();
+  ctx.font = LABEL_FONT;
+  ctx.direction = "rtl";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#000000";
+  ctx.fillText("اسم الطالب:", x(838.5), y(baselineSource));
+  ctx.fillText("التوقيع:", x(version === "en" ? 267.5 : 271.5), y(baselineSource));
+  ctx.restore();
+
+  drawDottedRule(ctx, 321, 763, baselineSource - 1, 107);
+  drawDottedRule(ctx, 79, 212, baselineSource - 1, 33);
+}
+
+function drawEssayWritingLines(ctx, version) {
+  if (version !== "ar") return;
+
+  // The supplied Word file anchors its 13-line dotted text box below the
+  // essay table, so most of it falls beyond the page edge. Remove that
+  // overflow and print the same 13 writing lines inside the essay answer box.
+  ctx.save();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, y(2245), PAGE.width, PAGE.height - y(2245));
+  ctx.restore();
+
+  const firstLineSource = 1592;
+  const lastLineSource = 2206;
+  for (let line = 0; line < ESSAY_LINE_COUNT; line += 1) {
+    const lineSource = firstLineSource + (line * (lastLineSource - firstLineSource)) / (ESSAY_LINE_COUNT - 1);
+    drawDottedRule(ctx, 309, 1558, lineSource, 203);
+  }
 }
 
 function loadImage(url) {
@@ -194,8 +255,8 @@ function drawSeatBarcode(ctx, rawSeatNumber) {
   const moduleWidth = Math.min(1.1, maxWidth / bits.length);
   const centerX = x(303.5);
   const left = centerX - (moduleWidth * bits.length) / 2;
-  const top = y(74);
-  const bottom = y(129);
+  const top = y(91.5);
+  const bottom = y(146.5);
   ctx.save();
   ctx.fillStyle = "#000000";
   let index = 0;
@@ -210,15 +271,19 @@ function drawSeatBarcode(ctx, rawSeatNumber) {
     index = end;
   }
   ctx.restore();
+}
 
-  // The plain seat number is printed directly under its barcode.
+function drawSeatNumberUnderLabel(ctx, rawSeatNumber) {
+  const seatNumber = String(rawSeatNumber ?? "").replace(/\D/g, "");
+  if (!seatNumber) return;
   ctx.save();
   ctx.direction = "ltr";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#000000";
-  ctx.font = `600 17px ${BODY_FONT}`;
-  ctx.fillText(seatNumber, centerX, y(151));
+  const size = fitTextSize(ctx, seatNumber, x(145), 17, 11, 600);
+  ctx.font = `600 ${size}px ${BODY_FONT}`;
+  ctx.fillText(seatNumber, x(614.5), y(151));
   ctx.restore();
 }
 
@@ -238,8 +303,10 @@ function drawCivilRecordNumber(ctx, rawStudentId, version) {
 }
 
 function drawStudentHeader(ctx, student, subject, schoolName, version) {
+  drawSignatureStrip(ctx, version);
   drawSchoolName(ctx, schoolName, version);
   drawSeatBarcode(ctx, student.seatNumber);
+  drawSeatNumberUnderLabel(ctx, student.seatNumber);
   drawCivilRecordNumber(ctx, student.studentId, version);
   drawHeaderField(ctx, student.name, 194, { startSize: 16.5, minSize: 10.2 });
   drawHeaderField(ctx, student.classLabel, 240, { startSize: 16.5, minSize: 11 });
@@ -260,6 +327,7 @@ function drawAnswerSheetPage(canvas, templateImage, version, student, subject, s
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(templateImage, 0, 0, PAGE.width, PAGE.height);
   drawStudentHeader(ctx, student, subject, schoolName, version);
+  drawEssayWritingLines(ctx, version);
 }
 
 /**
