@@ -9,7 +9,10 @@
  * instruction stays as in the supplied Word templates.
  */
 
-export const ANSWER_SHEET_RENDER_SCALE = 1.8;
+// A 210mm-wide A4 page is about 794 CSS pixels wide (96 dpi), so 3.125
+// produces a 2481×3509 px sheet: 300 dpi at print size.
+export const ANSWER_SHEET_RENDER_SCALE = 3.125;
+export const ANSWER_SHEET_JPEG_QUALITY = 0.95;
 
 const PAGE = Object.freeze({ width: 794, height: 1123 });
 const TEMPLATE_WIDTH = 1654;
@@ -23,8 +26,8 @@ const EN_TEMPLATE_X_OFFSET = (27 * PAGE.width) / TEMPLATE_WIDTH;
 const EN_TEMPLATE_Y_OFFSET = (-30 * PAGE.height) / TEMPLATE_HEIGHT;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.27.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.27.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.28.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.28.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
@@ -393,7 +396,7 @@ export async function createAnswerSheetPdf(options) {
   const canvas = document.createElement("canvas");
   const scale = options.scale || ANSWER_SHEET_RENDER_SCALE;
   const imageType = options.imageType || "image/jpeg";
-  const quality = options.quality ?? 0.82;
+  const quality = options.quality ?? ANSWER_SHEET_JPEG_QUALITY;
   for (let studentIndex = 0; studentIndex < students.length; studentIndex += 1) {
     options.onProgress?.(studentIndex + 1, students.length);
     await new Promise((resolve) => setTimeout(resolve, 0));

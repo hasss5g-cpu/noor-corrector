@@ -41,6 +41,8 @@ import {
   signatureDotCenters,
 } from "../assets/js/observation-sheets.js";
 import {
+  ANSWER_SHEET_JPEG_QUALITY,
+  ANSWER_SHEET_RENDER_SCALE,
   answerSheetFileName,
   answerSheetVersionForSubject,
   code39Bits,
@@ -817,4 +819,11 @@ test("English subject automatically selects the English answer-sheet template", 
   for (const subject of ["رياضيات", "علوم", "لغة عربية", "تترك للتعبئة اليدوية", ""]) {
     assert.equal(answerSheetVersionForSubject(subject), "ar");
   }
+});
+
+test("answer-sheet PDF export defaults to a 300 dpi print raster and high JPEG quality", () => {
+  assert.equal(Math.round(ANSWER_SHEET_RENDER_SCALE * 96), 300);
+  assert.equal(Math.round(794 * ANSWER_SHEET_RENDER_SCALE), 2481);
+  assert.equal(Math.round(1123 * ANSWER_SHEET_RENDER_SCALE), 3509);
+  assert.ok(ANSWER_SHEET_JPEG_QUALITY >= 0.95);
 });
