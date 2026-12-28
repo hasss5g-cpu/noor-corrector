@@ -46,7 +46,14 @@ import {
   answerSheetFileName,
   answerSheetVersionForSubject,
   code39Bits,
+  trialAnswerSheetFileName,
 } from "../assets/js/answer-sheets.js";
+import {
+  TRIAL_ANSWER_LAYOUTS,
+  TRIAL_SHEET_COUNT,
+  pickTrialAnswerIndexes,
+  trialStudentsForGeneration,
+} from "../assets/js/trial-answers.js";
 
 const require = createRequire(import.meta.url);
 const XLSX = require("../vendor/xlsx.full.min.js");
@@ -826,4 +833,36 @@ test("answer-sheet PDF export defaults to a 300 dpi print raster and high JPEG q
   assert.equal(Math.round(794 * ANSWER_SHEET_RENDER_SCALE), 2481);
   assert.equal(Math.round(1123 * ANSWER_SHEET_RENDER_SCALE), 3509);
   assert.ok(ANSWER_SHEET_JPEG_QUALITY >= 0.95);
+});
+
+test("trial answer layouts cover every multiple-choice question in both templates", () => {
+  assert.equal(TRIAL_SHEET_COUNT, 5);
+  const ar = TRIAL_ANSWER_LAYOUTS.ar;
+  const en = TRIAL_ANSWER_LAYOUTS.en;
+  assert.equal(ar.length, 56);
+  assert.equal(en.length, 64);
+  assert.ok(ar.slice(0, 40).every((group) => group.length === 4));
+  assert.ok(ar.slice(40, 50).every((group) => group.length === 2));
+  assert.ok(ar.slice(50).every((group) => group.length === 8));
+  assert.ok(en.slice(0, 60).every((group) => [2, 3, 6].includes(group.length)));
+  assert.ok(en.slice(60).every((group) => group.length === 3));
+  assert.equal(ar.reduce((sum, group) => sum + group.length, 0), 228);
+  assert.equal(en.reduce((sum, group) => sum + group.length, 0), 240);
+  for (const group of [...ar, ...en]) {
+    assert.ok(group.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y) && x > 0 && y > 0));
+    assert.equal(new Set(group.map((bubble) => bubble.join(","))).size, group.length);
+  }
+});
+
+test("trial generator picks one bubble per question and always prepares five student pages", () => {
+  const ar = TRIAL_ANSWER_LAYOUTS.ar;
+  assert.deepEqual(pickTrialAnswerIndexes(ar, () => 0), ar.map(() => 0));
+  assert.deepEqual(pickTrialAnswerIndexes(ar, () => 0.999999), ar.map((group) => group.length - 1));
+  assert.ok(pickTrialAnswerIndexes(ar, () => 0.5).every((index, i) => index === Math.floor(ar[i].length * 0.5)));
+  const students = ["a", "b", "c", "d", "e", "f"];
+  assert.deepEqual(trialStudentsForGeneration(students), ["a", "b", "c", "d", "e"]);
+  assert.deepEqual(trialStudentsForGeneration(["a", "b"]), ["a", "b", "a", "b", "a"]);
+  assert.deepEqual(trialStudentsForGeneration([]), []);
+  assert.equal(trialAnswerSheetFileName({ version: "ar", classLabel: "أول متوسط - 1", subject: "رياضيات" }), "إجابات تجريبية - أول متوسط - 1 - رياضيات.pdf");
+  assert.equal(trialAnswerSheetFileName({ version: "en", classLabel: "أول متوسط - 1", subject: "إنجليزي" }), "إجابات تجريبية - أول متوسط - 1 - إنجليزي - النسخة الإنجليزية.pdf");
 });

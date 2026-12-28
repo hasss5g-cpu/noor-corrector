@@ -21,7 +21,7 @@ import {
   rollCallFileName,
   seatNumberSequence,
   stageOutputFileName,
-} from "./engine.js?v=1.30.0";
+} from "./engine.js?v=1.31.0";
 import {
   createObservationPdf,
   createObservationPrintDocument,
@@ -30,12 +30,17 @@ import {
   ensureObservationFonts,
   loadImageAsset,
   paginateObservationGroups,
-} from "./observation-sheets.js?v=1.30.0";
+} from "./observation-sheets.js?v=1.31.0";
 import {
   answerSheetFileName,
   answerSheetVersionForSubject,
   createAnswerSheetPdf,
-} from "./answer-sheets.js?v=1.30.0";
+  trialAnswerSheetFileName,
+} from "./answer-sheets.js?v=1.31.0";
+import {
+  TRIAL_SHEET_COUNT,
+  trialStudentsForGeneration,
+} from "./trial-answers.js?v=1.31.0";
 import {
   clearSavedWorkspace,
   hasCurrentSeatPreferences,
@@ -49,7 +54,7 @@ import {
   writeSavedSeatMode,
   writeSavedStageSeatStarts,
   writeSavedSeatStart,
-} from "./browser-storage.js?v=1.30.0";
+} from "./browser-storage.js?v=1.31.0";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -174,6 +179,18 @@ const els = {
   answerSheetTemplateHint: $("#answerSheetTemplateHint"),
   answerSheetStage: $("#answerSheetStage"),
   answerSheetSubject: $("#answerSheetSubject"),
+  trialAnswerOpenBtn: $("#trialAnswerOpenBtn"),
+  trialAnswerDialog: $("#trialAnswerDialog"),
+  trialAnswerForm: $("#trialAnswerForm"),
+  trialAnswerCloseBtn: $("#trialAnswerCloseBtn"),
+  trialAnswerCancelBtn: $("#trialAnswerCancelBtn"),
+  trialAnswerError: $("#trialAnswerError"),
+  trialAnswerGenerateBtn: $("#trialAnswerGenerateBtn"),
+  trialAnswerGenerateText: $("#trialAnswerGenerateText"),
+  trialAnswerTemplateHint: $("#trialAnswerTemplateHint"),
+  trialAnswerClass: $("#trialAnswerClass"),
+  trialAnswerSubject: $("#trialAnswerSubject"),
+  trialAnswerSummary: $("#trialAnswerSummary"),
 };
 
 const SEAT_STAGE_START_FIELDS = STAGE_ORDER.map((stageName) => ({
@@ -1146,7 +1163,7 @@ function buildPreviewDocument(
   stageSeatStarts = null,
 ) {
   const seatNumbers = seatNumberSequence(analysis.records, seatStart, seatMode, stageSeatStarts);
-  const previewStyles = new URL("./assets/css/preview.css?v=1.30.0", window.location.href).href;
+  const previewStyles = new URL("./assets/css/preview.css?v=1.31.0", window.location.href).href;
   const logoSvg = [
     '<svg viewBox="0 0 48 48" role="img" aria-hidden="true">',
     '<rect width="48" height="48" rx="14" fill="#ddf29a"/>',
@@ -2382,6 +2399,238 @@ async function handleAnswerSheetSubmit(event) {
 }
 
 /* --------------------------------------------------------------------------
+   Trial answer sheets (five random student sheets from one class)
+   -------------------------------------------------------------------------- */
+
+const TRIAL_ANSWER_BUTTON_TEXT = "توليد خمسة نماذج تجريبية";
+
+function trialAnswerGroups() {
+  return observationGroupsFor(state.analysis.records, {
+    stageName: "__all__",
+    classNumber: "__all__",
+  });
+}
+
+function updateTrialAnswerTemplateHint() {
+  const subject = els.trialAnswerSubject.value;
+  if (!subject) {
+    els.trialAnswerTemplateHint.textContent = "سيُحدَّد نموذج ورقة الإجابة تلقائيًا عند اختيار المادة.";
+    delete els.trialAnswerTemplateHint.dataset.version;
+    return;
+  }
+  const version = answerSheetVersionForSubject(subject);
+  els.trialAnswerTemplateHint.textContent =
+    version === "en" ? "النموذج المستخدم تلقائيًا: إنجليزي 1448ف1" : "النموذج المستخدم تلقائيًا: جميع المواد 1448هـ";
+  els.trialAnswerTemplateHint.dataset.version = version;
+}
+
+function updateTrialAnswerSummary() {
+  const groups = trialAnswerGroups();
+  const selected = groups[Number(els.trialAnswerClass.value)];
+  if (!selected) {
+    els.trialAnswerSummary.textContent = "اختر الفصل لعرض عدد الأوراق التجريبية.";
+    return;
+  }
+  els.trialAnswerSummary.textContent =
+    selected.students.length >= TRIAL_SHEET_COUNT
+      ? `سيُولَّد خمس أوراق لأول خمسة طلاب من ${selected.classLabel}.`
+      : `عدد طلاب ${selected.classLabel}: ${formatNumber(selected.students.length)} فقط؛ ستُكرَّر أوراقهم بالتناوب لتكتمل خمس أوراق تجريبية.`;
+}
+
+function populateTrialAnswerTargets() {
+  const groups = trialAnswerGroups();
+  const previousClass = els.trialAnswerClass.value;
+
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "اختر الفصل…";
+  const options = [placeholder];
+  const stages = [...new Set(groups.map((group) => group.stageName))];
+  for (const stageName of stages) {
+    const optgroup = document.createElement("optgroup");
+    optgroup.label = stageName;
+    groups.forEach((group, index) => {
+      if (group.stageName !== stageName) return;
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = group.classLabel;
+      optgroup.append(option);
+    });
+    options.push(optgroup);
+  }
+  els.trialAnswerClass.replaceChildren(...options);
+
+  let preferredIndex = -1;
+  if (previousClass !== "" && groups[Number(previousClass)]) {
+    preferredIndex = Number(previousClass);
+  } else if (els.observationStage.value !== "__all__") {
+    const observationClass = els.observationClass.value;
+    preferredIndex = groups.findIndex(
+      (group) =>
+        group.stageName === els.observationStage.value &&
+        (observationClass === "__all__" || group.classNumber === observationClass),
+    );
+  }
+  els.trialAnswerClass.value = preferredIndex >= 0 ? String(preferredIndex) : "";
+
+  const subjectValues = Array.from(els.trialAnswerSubject.options)
+    .map((option) => option.value)
+    .filter(Boolean);
+  const previousSubject = els.trialAnswerSubject.value;
+  els.trialAnswerSubject.value = subjectValues.includes(previousSubject)
+    ? previousSubject
+    : subjectValues.includes(els.observationSubject.value)
+      ? els.observationSubject.value
+      : "";
+  updateTrialAnswerTemplateHint();
+  updateTrialAnswerSummary();
+}
+
+function clearTrialAnswerError() {
+  els.trialAnswerError.hidden = true;
+  els.trialAnswerError.textContent = "";
+}
+
+function showTrialAnswerError(message) {
+  els.trialAnswerError.textContent = message;
+  els.trialAnswerError.hidden = false;
+}
+
+function openTrialAnswerDialog() {
+  if (state.answerSheetBusy) return;
+  if (!state.analysis?.canGenerate || !state.analysis.records?.length) {
+    showToast("ارفع ملف قاعدة الإرشاد أولًا ثم اختر الفصل والمادة.", 4200);
+    announce("ارفع ملف قاعدة الإرشاد أولًا لإعداد الإجابات التجريبية.");
+    return;
+  }
+  if (!state.analysis.meta?.schoolName) {
+    showToast("لا يتوفر اسم المدرسة في الورقة الأولى؛ تعذّر تجهيز الإجابات التجريبية.", 4600);
+    announce("لا يتوفر اسم المدرسة في الورقة الأولى.");
+    return;
+  }
+  if (!readSeatNumbering()) {
+    refreshPreviewSeatNumbers();
+    showToast(els.seatStartError.textContent, 4200);
+    focusSeatStartField();
+    return;
+  }
+  populateTrialAnswerTargets();
+  clearTrialAnswerError();
+  if (!els.trialAnswerDialog.open) els.trialAnswerDialog.showModal();
+  window.requestAnimationFrame(() => {
+    const first = els.trialAnswerClass.value
+      ? els.trialAnswerSubject.value
+        ? els.trialAnswerGenerateBtn
+        : els.trialAnswerSubject
+      : els.trialAnswerClass;
+    first.focus({ preventScroll: true });
+  });
+}
+
+function closeTrialAnswerDialog() {
+  if (state.answerSheetBusy) return;
+  if (els.trialAnswerDialog.open) els.trialAnswerDialog.close();
+}
+
+async function handleTrialAnswerSubmit(event) {
+  event?.preventDefault();
+  if (state.answerSheetBusy) return;
+  if (!state.analysis?.canGenerate || !state.analysis.records?.length) {
+    showTrialAnswerError("ارفع ملف قاعدة الإرشاد أولًا لإعداد الإجابات التجريبية.");
+    return;
+  }
+  const schoolName = String(state.analysis.meta?.schoolName ?? "").replace(/\s+/gu, " ").trim();
+  if (!schoolName) {
+    showTrialAnswerError("اسم المدرسة غير موجود في الورقة الأولى؛ تعذّر تجهيز الإجابات التجريبية.");
+    return;
+  }
+  const groups = trialAnswerGroups();
+  const selectedClass = groups[Number(els.trialAnswerClass.value)];
+  if (!selectedClass) {
+    showTrialAnswerError("اختر الفصل أولًا.");
+    els.trialAnswerClass.focus();
+    return;
+  }
+  const subject = els.trialAnswerSubject.value;
+  if (!subject) {
+    showTrialAnswerError("اختر المادة أولًا.");
+    els.trialAnswerSubject.focus();
+    return;
+  }
+  const numbering = readSeatNumbering();
+  if (!numbering) {
+    showTrialAnswerError(els.seatStartError.textContent || "صحّح بداية رقم الجلوس أولًا.");
+    return;
+  }
+  const jsPDFClass = window.jspdf?.jsPDF;
+  if (!jsPDFClass) {
+    showTrialAnswerError("تعذّر تحميل مولّد ملفات PDF. أعد تحميل الصفحة ثم حاول مرة أخرى.");
+    return;
+  }
+
+  const seatNumbers = seatNumberSequence(
+    state.analysis.records,
+    numbering.seatStart,
+    numbering.seatMode,
+    numbering.stageSeatStarts,
+  );
+  const roster = selectedClass.students.map((student) => ({
+    ...student,
+    seatNumber: seatNumbers[state.analysis.records.indexOf(student)],
+  }));
+  const trialStudents = trialStudentsForGeneration(roster);
+  const version = answerSheetVersionForSubject(subject);
+
+  state.answerSheetBusy = true;
+  clearTrialAnswerError();
+  const controls = [
+    els.trialAnswerClass,
+    els.trialAnswerSubject,
+    els.trialAnswerCloseBtn,
+    els.trialAnswerCancelBtn,
+    els.trialAnswerGenerateBtn,
+  ];
+  for (const control of controls) control.disabled = true;
+  els.trialAnswerGenerateBtn.classList.add("is-busy");
+  els.trialAnswerGenerateText.textContent = "جارٍ تجهيز الأوراق التجريبية…";
+  announce(`جارٍ تجهيز خمس أوراق تجريبية عشوائية من ${selectedClass.classLabel}.`);
+  await nextPaint();
+
+  try {
+    const result = await createAnswerSheetPdf({
+      version,
+      students: trialStudents,
+      stageName: selectedClass.stageName,
+      classLabel: selectedClass.classLabel,
+      subject,
+      schoolName,
+      jsPDF: jsPDFClass,
+      trial: true,
+      onProgress: (done, total) => {
+        els.trialAnswerGenerateText.textContent = `جارٍ تجهيز ${formatNumber(done)} من ${formatNumber(total)}…`;
+      },
+    });
+    const url = URL.createObjectURL(result.blob);
+    state.objectUrls.add(url);
+    const fileName = trialAnswerSheetFileName({ version, classLabel: selectedClass.classLabel, subject });
+    triggerDownload(url, fileName);
+    showToast(`تم توليد خمس أوراق تجريبية عشوائية — ${selectedClass.classLabel} (${subject}).`, 5000);
+    announce(`تم توليد ${fileName} بخمس أوراق إجابة تجريبية بفقاعات مظللة عشوائيًا.`);
+    if (els.trialAnswerDialog.open) els.trialAnswerDialog.close();
+  } catch (error) {
+    console.error("Could not create the trial answer sheets:", error);
+    showTrialAnswerError("تعذّر تجهيز الإجابات التجريبية. تحقّق من القيم وحاول مرة أخرى.");
+    showToast("تعذّر تجهيز الإجابات التجريبية. حاول مرة أخرى.", 4200);
+    announce("تعذّر تجهيز الإجابات التجريبية.");
+  } finally {
+    state.answerSheetBusy = false;
+    for (const control of controls) control.disabled = false;
+    els.trialAnswerGenerateBtn.classList.remove("is-busy");
+    els.trialAnswerGenerateText.textContent = TRIAL_ANSWER_BUTTON_TEXT;
+  }
+}
+
+/* --------------------------------------------------------------------------
    Events
    -------------------------------------------------------------------------- */
 
@@ -2477,6 +2726,22 @@ function boot() {
   });
   els.answerSheetDialog.addEventListener("click", (event) => {
     if (event.target === els.answerSheetDialog) closeAnswerSheetDialog();
+  });
+
+  els.trialAnswerOpenBtn.addEventListener("click", openTrialAnswerDialog);
+  els.trialAnswerForm.addEventListener("submit", handleTrialAnswerSubmit);
+  els.trialAnswerForm.addEventListener("input", () => {
+    if (!state.answerSheetBusy) clearTrialAnswerError();
+  });
+  els.trialAnswerCloseBtn.addEventListener("click", closeTrialAnswerDialog);
+  els.trialAnswerCancelBtn.addEventListener("click", closeTrialAnswerDialog);
+  els.trialAnswerSubject.addEventListener("change", updateTrialAnswerTemplateHint);
+  els.trialAnswerClass.addEventListener("change", updateTrialAnswerSummary);
+  els.trialAnswerDialog.addEventListener("cancel", (event) => {
+    if (state.answerSheetBusy) event.preventDefault();
+  });
+  els.trialAnswerDialog.addEventListener("click", (event) => {
+    if (event.target === els.trialAnswerDialog) closeTrialAnswerDialog();
   });
 
   // Drag anywhere on the page; files are handled locally and never fetched.

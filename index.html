@@ -35,7 +35,7 @@
   <link rel="preload" href="./assets/fonts/alexandria-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/plex-arabic-600.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./assets/css/styles.css?v=1.30.0">
+  <link rel="stylesheet" href="./assets/css/styles.css?v=1.31.0">
 </head>
 <body>
   <a class="skip-link" href="#main">تخطَّ إلى المحتوى الرئيسي</a>
@@ -531,12 +531,18 @@
           <div class="answer-sheet-launcher__copy">
             <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> أوراق إجابات الطلاب</p>
             <h3>ورقة إجابة PDF باسم كل طالب</h3>
-            <p>اختر المرحلة والمادة وأحد نموذجي 1448هـ الجديدين (جميع المواد أو الإنجليزي)، وسيُنزّل ملف PDF فيه ورقة OMR مستقلة لكل طالب باسمه ورقمه وباركوده — واسم المدرسة من الورقة الأولى.</p>
+            <p>اختر المرحلة والمادة؛ يُحدَّد النموذج تلقائيًا، وسيُنزّل ملف PDF فيه ورقة OMR مستقلة لكل طالب باسمه ورقمه وباركوده — واسم المدرسة من الورقة الأولى. ولتجربة التصحيح الآلي، ولّد خمس إجابات تجريبية عشوائية من فصل واحد.</p>
           </div>
-          <button class="btn btn--soft" id="answerSheetOpenBtn" type="button" aria-haspopup="dialog" aria-controls="answerSheetDialog">
-            <svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg>
-            توليد أوراق إجابات الطلاب
-          </button>
+          <div class="answer-sheet-launcher__actions">
+            <button class="btn btn--soft" id="answerSheetOpenBtn" type="button" aria-haspopup="dialog" aria-controls="answerSheetDialog">
+              <svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg>
+              توليد أوراق إجابات الطلاب
+            </button>
+            <button class="btn btn--soft" id="trialAnswerOpenBtn" type="button" aria-haspopup="dialog" aria-controls="trialAnswerDialog">
+              <svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+              توليد إجابات تجريبية
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -546,7 +552,7 @@
   <footer class="site-footer site-footer--simple">
     <div class="container site-footer__simple">
       <span>© <span id="year">2026</span> مساند ريمارك omr — أداة مستقلة غير تابعة لوزارة التعليم أو نظام نور أو ريمارك.</span>
-      <span><a href="https://github.com/hasss5g-cpu/noor-corrector" target="_blank" rel="noopener noreferrer">المصدر على GitHub</a> · يعمل محليًا بالكامل · الإصدار 1.30.0</span>
+      <span><a href="https://github.com/hasss5g-cpu/noor-corrector" target="_blank" rel="noopener noreferrer">المصدر على GitHub</a> · يعمل محليًا بالكامل · الإصدار 1.31.0</span>
     </div>
   </footer>
 
@@ -598,6 +604,54 @@
     </form>
   </dialog>
 
+  <dialog class="answer-dialog" id="trialAnswerDialog" aria-labelledby="trialAnswerTitle">
+    <form class="answer-dialog__form" id="trialAnswerForm" novalidate>
+      <div class="answer-dialog__head">
+        <div>
+          <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span> إجابات تجريبية</p>
+          <h3 id="trialAnswerTitle">توليد إجابات تجريبية عشوائية</h3>
+        </div>
+        <button class="answer-dialog__close" id="trialAnswerCloseBtn" type="button" aria-label="إغلاق">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <p class="answer-dialog__lead">اختر الفصل والمادة؛ تُولَّد خمس أوراق PDF لطلاب من الفصل نفسه، وتُظلَّل الفقاعات في كل ورقة عشوائيًا (خيار واحد لكل سؤال) لتجربة القراءة في برنامج التصحيح الآلي.</p>
+
+      <div class="observation-fields answer-target-fields">
+        <label class="field" for="trialAnswerClass">
+          <span>الفصل <small>مطلوب</small></span>
+          <select id="trialAnswerClass" name="class" required>
+            <option value="">اختر الفصل…</option>
+          </select>
+        </label>
+        <label class="field" for="trialAnswerSubject">
+          <span>المادة <small>مطلوب</small></span>
+          <select id="trialAnswerSubject" name="subject" required>
+            <option value="">اختر المادة…</option>
+            <option value="رياضيات">رياضيات</option>
+            <option value="علوم">علوم</option>
+            <option value="لغة عربية">لغة عربية</option>
+            <option value="إنجليزي">إنجليزي</option>
+          </select>
+        </label>
+      </div>
+
+      <p class="answer-template-hint" id="trialAnswerTemplateHint" aria-live="polite">سيُحدَّد نموذج ورقة الإجابة تلقائيًا عند اختيار المادة.</p>
+      <p class="answer-dialog__note" id="trialAnswerSummary">اختر الفصل لعرض عدد الأوراق التجريبية.</p>
+      <p class="answer-dialog__note">تُستخدم أول خمسة طلاب من الفصل. وإذا قلّ عددهم عن خمسة، تُكرَّر أوراق الطلاب المتاحين بالتناوب لتكتمل خمس أوراق. تُظلَّل الفقاعات فقط في أسئلة الاختيار، وتُترك أسئلة الكتابة فارغة.</p>
+      <p class="answer-dialog__error" id="trialAnswerError" role="alert" hidden></p>
+
+      <div class="answer-dialog__actions">
+        <button class="btn btn--lime" id="trialAnswerGenerateBtn" type="submit">
+          <span class="btn__spinner" aria-hidden="true"></span>
+          <svg class="icon btn__idle-icon" aria-hidden="true"><use href="#i-download"></use></svg>
+          <span id="trialAnswerGenerateText">توليد خمسة نماذج تجريبية</span>
+        </button>
+        <button class="btn btn--soft" id="trialAnswerCancelBtn" type="button">إلغاء</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" aria-hidden="true" hidden></div>
   <div class="sr-only" id="liveRegion" aria-live="polite" aria-atomic="true"></div>
 
@@ -605,6 +659,6 @@
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/exceljs.min.js"></script>
   <script src="./vendor/jspdf.umd.min.js"></script>
-  <script type="module" src="./assets/js/app.js?v=1.30.0"></script>
+  <script type="module" src="./assets/js/app.js?v=1.31.0"></script>
 </body>
 </html>

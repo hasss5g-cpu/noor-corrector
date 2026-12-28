@@ -11,6 +11,8 @@
  * supplied Word templates.
  */
 
+import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.31.0";
+
 // A 210mm-wide A4 page is about 794 CSS pixels wide (96 dpi), so 3.125
 // produces a 2481×3509 px sheet: 300 dpi at print size.
 export const ANSWER_SHEET_RENDER_SCALE = 3.125;
@@ -28,8 +30,8 @@ const EN_TEMPLATE_X_OFFSET = (27 * PAGE.width) / TEMPLATE_WIDTH;
 const EN_TEMPLATE_Y_OFFSET = (-30 * PAGE.height) / TEMPLATE_HEIGHT;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.30.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.30.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.31.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.31.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
@@ -72,6 +74,12 @@ export function answerSheetFileName({ version = "ar", stageName, subject }) {
   validateVersion(version);
   const suffix = version === "en" ? " - النسخة الإنجليزية" : "";
   return `أوراق إجابات الطلاب - ${safeFilePart(stageName, "المرحلة")} - ${safeFilePart(subject, "المادة")}${suffix}.pdf`;
+}
+
+export function trialAnswerSheetFileName({ version = "ar", classLabel, subject }) {
+  validateVersion(version);
+  const suffix = version === "en" ? " - النسخة الإنجليزية" : "";
+  return `إجابات تجريبية - ${safeFilePart(classLabel, "الفصل")} - ${safeFilePart(subject, "المادة")}${suffix}.pdf`;
 }
 
 export function answerSheetVersionForSubject(subject) {
@@ -147,6 +155,22 @@ function drawEssayWritingLines(ctx, version) {
     const lineSource = firstLineSource + (line * (lastLineSource - firstLineSource)) / (ESSAY_LINE_COUNT - 1);
     drawDottedRule(ctx, 309, 1558, lineSource, 203);
   }
+}
+
+const TRIAL_BUBBLE_RADIUS = Object.freeze({ ar: 15, en: 14 });
+
+function drawTrialAnswers(ctx, version, random) {
+  const groups = TRIAL_ANSWER_LAYOUTS[version];
+  const choices = pickTrialAnswerIndexes(groups, random);
+  ctx.save();
+  ctx.fillStyle = "#111111";
+  for (let questionIndex = 0; questionIndex < groups.length; questionIndex += 1) {
+    const [centerX, centerY] = groups[questionIndex][choices[questionIndex]];
+    ctx.beginPath();
+    ctx.arc(x(centerX), y(centerY), x(TRIAL_BUBBLE_RADIUS[version]), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function loadImage(url) {
@@ -332,7 +356,7 @@ function drawStudentHeader(ctx, student, subject, schoolName, version) {
   drawHeaderField(ctx, subject, 298.5, { startSize: 16.5, minSize: 11 });
 }
 
-function drawAnswerSheetPage(canvas, templateImage, version, student, subject, schoolName, scale) {
+function drawAnswerSheetPage(canvas, templateImage, version, student, subject, schoolName, scale, trialRandom = null) {
   const width = Math.round(PAGE.width * scale);
   const height = Math.round(PAGE.height * scale);
   if (canvas.width !== width) canvas.width = width;
@@ -353,6 +377,7 @@ function drawAnswerSheetPage(canvas, templateImage, version, student, subject, s
   drawStudentHeader(ctx, student, subject, schoolName, version);
   if (version === "en") ctx.restore();
   drawEssayWritingLines(ctx, version);
+  if (trialRandom) drawTrialAnswers(ctx, version, trialRandom);
 }
 
 /**
@@ -370,6 +395,9 @@ function drawAnswerSheetPage(canvas, templateImage, version, student, subject, s
  * @param {string} options.schoolName
  * @param {typeof import("../vendor/jspdf.umd.min.js").jsPDF} options.jsPDF
  * @param {(done:number,total:number)=>void} [options.onProgress]
+ * @param {boolean} [options.trial] Shade one random bubble per question.
+ * @param {() => number} [options.random] Random source for trial bubbles.
+ * @param {string} [options.classLabel] Selected class, for trial metadata.
  */
 export async function createAnswerSheetPdf(options) {
   const version = options.version || "ar";
@@ -383,6 +411,8 @@ export async function createAnswerSheetPdf(options) {
 
   await prepareFonts();
   const templateImage = await getTemplateImage(version);
+  const isTrial = Boolean(options.trial);
+  const scopeLabel = isTrial ? String(options.classLabel ?? options.stageName ?? "").trim() : options.stageName;
   const pdf = new options.jsPDF({
     orientation: "portrait",
     unit: "mm",
@@ -390,11 +420,15 @@ export async function createAnswerSheetPdf(options) {
     compress: true,
   });
   pdf.setProperties({
-    title: `أوراق إجابات الطلاب - ${options.stageName} - ${options.subject}`,
-    subject: `أوراق إجابات OMR لطلاب ${options.stageName} - ${options.subject} — ${schoolName}`,
+    title: isTrial
+      ? `إجابات تجريبية عشوائية - ${scopeLabel} - ${options.subject}`
+      : `أوراق إجابات الطلاب - ${options.stageName} - ${options.subject}`,
+    subject: isTrial
+      ? `إجابات تجريبية عشوائية من ${scopeLabel} - ${options.subject} — ${schoolName}`
+      : `أوراق إجابات OMR لطلاب ${options.stageName} - ${options.subject} — ${schoolName}`,
     author: "مساند ريمارك omr",
-    creator: "مساند ريمارك omr — مولّد أوراق إجابات الطلاب",
-    keywords: "OMR, ريمارك, أوراق إجابات, مساند ريمارك omr",
+    creator: isTrial ? "مساند ريمارك omr — مولّد الإجابات التجريبية" : "مساند ريمارك omr — مولّد أوراق إجابات الطلاب",
+    keywords: isTrial ? "OMR, ريمارك, إجابات تجريبية, مساند ريمارك omr" : "OMR, ريمارك, أوراق إجابات, مساند ريمارك omr",
   });
 
   const canvas = document.createElement("canvas");
@@ -404,7 +438,16 @@ export async function createAnswerSheetPdf(options) {
   for (let studentIndex = 0; studentIndex < students.length; studentIndex += 1) {
     options.onProgress?.(studentIndex + 1, students.length);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    drawAnswerSheetPage(canvas, templateImage, version, students[studentIndex], options.subject, schoolName, scale);
+    drawAnswerSheetPage(
+      canvas,
+      templateImage,
+      version,
+      students[studentIndex],
+      options.subject,
+      schoolName,
+      scale,
+      isTrial ? options.random || Math.random : null,
+    );
     const imageData = canvas.toDataURL(imageType, quality);
     const format = imageType === "image/png" ? "PNG" : "JPEG";
     if (studentIndex === 0) pdf.addImage(imageData, format, 0, 0, 210, 297, undefined, "FAST");
@@ -415,5 +458,5 @@ export async function createAnswerSheetPdf(options) {
   }
   canvas.width = 1;
   canvas.height = 1;
-  return { blob: pdf.output("blob"), pageCount: students.length, students: students.length };
+  return { blob: pdf.output("blob"), pageCount: students.length, students: students.length, trial: isTrial };
 }

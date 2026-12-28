@@ -5232,9 +5232,18 @@ button:focus-visible {
   line-height: 1.9;
 }
 
-.answer-sheet-launcher > .btn {
+.answer-sheet-launcher__actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.answer-sheet-launcher__actions .btn {
   flex: 0 0 auto;
   min-height: 46px;
+  white-space: nowrap;
 }
 
 .answer-dialog {
@@ -5380,7 +5389,11 @@ button:focus-visible {
     padding: 20px;
   }
 
-  .answer-sheet-launcher > .btn {
+  .answer-sheet-launcher__actions {
+    width: 100%;
+  }
+
+  .answer-sheet-launcher__actions .btn {
     width: 100%;
   }
 }
