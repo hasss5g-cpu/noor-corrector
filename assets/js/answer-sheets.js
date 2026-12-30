@@ -17,7 +17,7 @@
  * remaining template; its questions, bubbles and instructions stay intact.
  */
 
-import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.34.0";
+import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.35.0";
 
 // A 210mm-wide A4 page is about 794 CSS pixels wide (96 dpi), so 3.125
 // produces a 2481×3509 px sheet: 300 dpi at print size.
@@ -38,8 +38,8 @@ const EN_TEMPLATE_X_OFFSET = (27 * PAGE.width) / TEMPLATE_WIDTH;
 const EN_TEMPLATE_Y_OFFSET = (-30 * PAGE.height) / TEMPLATE_HEIGHT;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.34.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.34.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.35.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.35.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
@@ -152,9 +152,16 @@ function drawEssayWritingLines(ctx, version) {
   // The supplied Word file anchors its 13-line dotted text box below the
   // essay table, so most of it falls beyond the page edge. Remove that
   // overflow and print the same 13 writing lines inside the essay answer box.
+  // Leave the left “teacher only” grade column untouched so its bottom border
+  // stays closed; only the answer area to its right needs clearing below 2205.
   ctx.save();
   ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, y(2245 - AR_QUESTION_BLOCK_SHIFT), PAGE.width, PAGE.height - y(2245 - AR_QUESTION_BLOCK_SHIFT));
+  ctx.fillRect(
+    x(246),
+    y(2245 - AR_QUESTION_BLOCK_SHIFT),
+    PAGE.width - x(246),
+    PAGE.height - y(2245 - AR_QUESTION_BLOCK_SHIFT),
+  );
   ctx.restore();
 
   const firstLineSource = 1592 - AR_QUESTION_BLOCK_SHIFT;
