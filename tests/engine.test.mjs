@@ -43,6 +43,8 @@ import {
 import {
   ANSWER_SHEET_JPEG_QUALITY,
   ANSWER_SHEET_RENDER_SCALE,
+  CIVIL_RECORD_NUMBER_FONT_SIZE,
+  TRIAL_ANSWER_FILL_COLOR,
   answerSheetFileName,
   answerSheetVersionForSubject,
   code39Bits,
@@ -833,6 +835,8 @@ test("answer-sheet PDF export defaults to a 300 dpi print raster and high JPEG q
   assert.equal(Math.round(794 * ANSWER_SHEET_RENDER_SCALE), 2481);
   assert.equal(Math.round(1123 * ANSWER_SHEET_RENDER_SCALE), 3509);
   assert.ok(ANSWER_SHEET_JPEG_QUALITY >= 0.95);
+  assert.equal(CIVIL_RECORD_NUMBER_FONT_SIZE, 17);
+  assert.equal(TRIAL_ANSWER_FILL_COLOR, "#4a4a4a");
 });
 
 test("trial answer layouts cover every multiple-choice question in both templates", () => {

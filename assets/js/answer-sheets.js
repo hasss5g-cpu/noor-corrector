@@ -7,20 +7,24 @@
  * bubbles remain visible. In the Arabic form the question block is moved
  * 40px upward, the Q1 item numbers are centered on the bubble rows, and the
  * Q1–Q3 answer rows are moved 20px down to balance their top and bottom gaps.
- * The barcode cell frame is removed so it cannot interfere with scanning.
+ * Every border of the top student-data table is removed so it cannot interfere
+ * with scanning, and the civil-record label is printed without its colon.
  * In the English form the Q1–Q4 answer blocks are moved 4, 15, 2 and 14px
  * downward respectively, and the irregular B.Match columns are aligned to
- * their normal row grids, balancing the gaps under the shaded headings.
+ * their normal row grids, balancing the gaps under the shaded headings. Its
+ * civil-record colon is removed too.
  * Only the student identity fields and the school name are printed over the
  * remaining template; its questions, bubbles and instructions stay intact.
  */
 
-import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.33.0";
+import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.34.0";
 
 // A 210mm-wide A4 page is about 794 CSS pixels wide (96 dpi), so 3.125
 // produces a 2481×3509 px sheet: 300 dpi at print size.
 export const ANSWER_SHEET_RENDER_SCALE = 3.125;
 export const ANSWER_SHEET_JPEG_QUALITY = 0.95;
+export const CIVIL_RECORD_NUMBER_FONT_SIZE = 17;
+export const TRIAL_ANSWER_FILL_COLOR = "#4a4a4a";
 
 const PAGE = Object.freeze({ width: 794, height: 1123 });
 const TEMPLATE_WIDTH = 1654;
@@ -34,8 +38,8 @@ const EN_TEMPLATE_X_OFFSET = (27 * PAGE.width) / TEMPLATE_WIDTH;
 const EN_TEMPLATE_Y_OFFSET = (-30 * PAGE.height) / TEMPLATE_HEIGHT;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.33.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.33.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.34.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.34.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
@@ -167,7 +171,7 @@ function drawTrialAnswers(ctx, version, random) {
   const groups = TRIAL_ANSWER_LAYOUTS[version];
   const choices = pickTrialAnswerIndexes(groups, random);
   ctx.save();
-  ctx.fillStyle = "#111111";
+  ctx.fillStyle = TRIAL_ANSWER_FILL_COLOR;
   for (let questionIndex = 0; questionIndex < groups.length; questionIndex += 1) {
     const [centerX, centerY] = groups[questionIndex][choices[questionIndex]];
     ctx.beginPath();
@@ -343,7 +347,7 @@ function drawCivilRecordNumber(ctx, rawStudentId, version) {
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#000000";
   const maxWidth = x(version === "en" ? 490 : 410);
-  const size = fitTextSize(ctx, studentId, maxWidth, 14.5, 10);
+  const size = fitTextSize(ctx, studentId, maxWidth, CIVIL_RECORD_NUMBER_FONT_SIZE, 10, 500);
   ctx.font = `500 ${size}px ${BODY_FONT}`;
   ctx.fillText(studentId, x(version === "en" ? 1470 : 1390), y(395.8));
   ctx.restore();
