@@ -11,13 +11,15 @@
  * with scanning, and the civil-record label is printed without its colon.
  * In the English form the Q1–Q4 answer blocks are moved 4, 15, 2 and 14px
  * downward respectively, and the irregular B.Match columns are aligned to
- * their normal row grids, balancing the gaps under the shaded headings. Its
- * civil-record colon is removed too.
+ * their normal row grids, balancing the gaps under the shaded headings; Q3
+ * later receives 8px more clear space above and below, and Q4 is rebuilt as
+ * two centered columns of five. Every English question number is placed at a
+ * uniform small gap from its A bubble. Its civil-record colon is removed too.
  * Only the student identity fields and the school name are printed over the
  * remaining template; its questions, bubbles and instructions stay intact.
  */
 
-import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.37.0";
+import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.38.0";
 
 // A 210mm-wide A4 page is about 794 CSS pixels wide (96 dpi), so 3.125
 // produces a 2481×3509 px sheet: 300 dpi at print size.
@@ -38,8 +40,8 @@ const EN_TEMPLATE_X_OFFSET = (27 * PAGE.width) / TEMPLATE_WIDTH;
 const EN_TEMPLATE_Y_OFFSET = (-30 * PAGE.height) / TEMPLATE_HEIGHT;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.37.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.37.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.38.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.38.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
