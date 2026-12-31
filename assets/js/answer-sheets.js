@@ -16,12 +16,13 @@
  * two centered columns of five. Every English question number is placed at a
  * uniform small gap from its A bubble. Q1 finally gains 7px more on top and
  * 13px below, giving it 18px clear space in both directions. Its civil-record
- * colon is removed too.
+ * colon is removed too. In the Arabic form the + separator is removed from the
+ * essay grade column and its enclosing box is extended 30px downward.
  * Only the student identity fields and the school name are printed over the
  * remaining template; its questions, bubbles and instructions stay intact.
  */
 
-import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.40.0";
+import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.41.0";
 
 // A 210mm-wide A4 page is about 794 CSS pixels wide (96 dpi), so 3.125
 // produces a 2481×3509 px sheet: 300 dpi at print size.
@@ -42,8 +43,8 @@ const EN_TEMPLATE_X_OFFSET = (27 * PAGE.width) / TEMPLATE_WIDTH;
 const EN_TEMPLATE_Y_OFFSET = (-30 * PAGE.height) / TEMPLATE_HEIGHT;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.40.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.40.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.41.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.41.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
