@@ -7,7 +7,7 @@
  * No student data leaves the browser.
  */
 
-import { EDUCATION_ADMINISTRATION, EDUCATION_UNIT } from "./engine.js?v=1.42.0";
+import { EDUCATION_ADMINISTRATION, EDUCATION_UNIT } from "./engine.js?v=1.43.0";
 
 export const REPORT_PAGE = Object.freeze({
   width: 794,

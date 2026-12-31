@@ -18,12 +18,13 @@
  * 13px below, giving it 18px clear space in both directions. Its civil-record
  * colon is removed too. In the Arabic form the + separator is removed from the
  * essay grade column and its enclosing box is extended 30px downward; the
- * 0–10 circles are then raised 10px within that box.
+ * 0–10 circles are then raised 10px within that box, and the large written-
+ * answer rectangle is extended downward to the same bottom edge.
  * Only the student identity fields and the school name are printed over the
  * remaining template; its questions, bubbles and instructions stay intact.
  */
 
-import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.42.0";
+import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.43.0";
 
 // A 210mm-wide A4 page is about 794 CSS pixels wide (96 dpi), so 3.125
 // produces a 2481×3509 px sheet: 300 dpi at print size.
@@ -44,8 +45,8 @@ const EN_TEMPLATE_X_OFFSET = (27 * PAGE.width) / TEMPLATE_WIDTH;
 const EN_TEMPLATE_Y_OFFSET = (-30 * PAGE.height) / TEMPLATE_HEIGHT;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.42.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.42.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.43.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.43.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
@@ -113,6 +114,10 @@ const STRIP_BASELINES = Object.freeze({ ar: 395.8, en: 400 });
 const ESSAY_LINE_COUNT = 13;
 // The Arabic background moves Q1–Q4 up 40px to close the gap below the header.
 const AR_QUESTION_BLOCK_SHIFT = 40;
+// The Arabic answer area is cleared from this source row downward, then bounded
+// by a bottom edge that lines up with the teacher-grade box bottom at 2260–2263.
+const AR_ESSAY_CLEAR_TOP = 2195;
+const AR_ESSAY_BOX_BOTTOM = 2262;
 
 function drawDottedRule(ctx, startSourceX, endSourceX, centerYSource, count) {
   const startX = x(startSourceX);
@@ -159,14 +164,15 @@ function drawEssayWritingLines(ctx, version) {
   // essay table, so most of it falls beyond the page edge. Remove that
   // overflow and print the same 13 writing lines inside the essay answer box.
   // Leave the left “teacher only” grade column untouched so its bottom border
-  // stays closed; only the answer area to its right needs clearing below 2205.
+  // stays closed; only the answer area to its right needs clearing. The clear
+  // starts above the old short bottom border so it can be replaced below.
   ctx.save();
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(
     x(246),
-    y(2245 - AR_QUESTION_BLOCK_SHIFT),
+    y(AR_ESSAY_CLEAR_TOP),
     PAGE.width - x(246),
-    PAGE.height - y(2245 - AR_QUESTION_BLOCK_SHIFT),
+    PAGE.height - y(AR_ESSAY_CLEAR_TOP),
   );
   ctx.restore();
 
@@ -176,6 +182,22 @@ function drawEssayWritingLines(ctx, version) {
     const lineSource = firstLineSource + (line * (lastLineSource - firstLineSource)) / (ESSAY_LINE_COUNT - 1);
     drawDottedRule(ctx, 309, 1558, lineSource, 203);
   }
+
+  // Extend the large answer rectangle downward so its bottom edge matches the
+  // teacher-grade rectangle, whose bottom occupies source rows 2260–2263.
+  // These proportions reproduce the 2.8px source stroke of the template border.
+  ctx.save();
+  ctx.strokeStyle = "#000000";
+  ctx.lineWidth = x(2.8);
+  ctx.lineCap = "butt";
+  ctx.lineJoin = "miter";
+  ctx.beginPath();
+  ctx.moveTo(x(276.9), y(2195));
+  ctx.lineTo(x(276.9), y(AR_ESSAY_BOX_BOTTOM));
+  ctx.lineTo(x(1587.1), y(AR_ESSAY_BOX_BOTTOM));
+  ctx.lineTo(x(1587.1), y(2195));
+  ctx.stroke();
+  ctx.restore();
 }
 
 const TRIAL_BUBBLE_RADIUS = Object.freeze({ ar: 15, en: 14 });
