@@ -19,12 +19,13 @@
  * colon is removed too. In the Arabic form the + separator is removed from the
  * essay grade column and its enclosing box is extended 30px downward; the
  * 0–10 circles are then raised 10px within that box, and the large written-
- * answer rectangle is extended downward to the same bottom edge.
+ * answer rectangle is extended downward to the same bottom edge. Its 13
+ * dotted lines move down 28px to centre them vertically in the enlarged box.
  * Only the student identity fields and the school name are printed over the
  * remaining template; its questions, bubbles and instructions stay intact.
  */
 
-import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.43.0";
+import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.44.0";
 
 // A 210mm-wide A4 page is about 794 CSS pixels wide (96 dpi), so 3.125
 // produces a 2481×3509 px sheet: 300 dpi at print size.
@@ -45,8 +46,8 @@ const EN_TEMPLATE_X_OFFSET = (27 * PAGE.width) / TEMPLATE_WIDTH;
 const EN_TEMPLATE_Y_OFFSET = (-30 * PAGE.height) / TEMPLATE_HEIGHT;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.43.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.43.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.44.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.44.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
@@ -118,6 +119,9 @@ const AR_QUESTION_BLOCK_SHIFT = 40;
 // by a bottom edge that lines up with the teacher-grade box bottom at 2260–2263.
 const AR_ESSAY_CLEAR_TOP = 2195;
 const AR_ESSAY_BOX_BOTTOM = 2262;
+// Downward shift of the 13 dotted answer lines: equalises the blank space
+// above the first line and below the last line inside the extended box.
+const AR_ESSAY_LINES_DOWN_SHIFT = 28;
 
 function drawDottedRule(ctx, startSourceX, endSourceX, centerYSource, count) {
   const startX = x(startSourceX);
@@ -176,8 +180,8 @@ function drawEssayWritingLines(ctx, version) {
   );
   ctx.restore();
 
-  const firstLineSource = 1592 - AR_QUESTION_BLOCK_SHIFT;
-  const lastLineSource = 2206 - AR_QUESTION_BLOCK_SHIFT;
+  const firstLineSource = 1592 - AR_QUESTION_BLOCK_SHIFT + AR_ESSAY_LINES_DOWN_SHIFT;
+  const lastLineSource = 2206 - AR_QUESTION_BLOCK_SHIFT + AR_ESSAY_LINES_DOWN_SHIFT;
   for (let line = 0; line < ESSAY_LINE_COUNT; line += 1) {
     const lineSource = firstLineSource + (line * (lastLineSource - firstLineSource)) / (ESSAY_LINE_COUNT - 1);
     drawDottedRule(ctx, 309, 1558, lineSource, 203);
