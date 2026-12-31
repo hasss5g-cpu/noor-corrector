@@ -23,11 +23,13 @@
  * dotted lines move down 28px to centre them vertically in the enlarged box.
  * All Arabic bubble labels ج/ح/خ use their contextual word-initial forms; no
  * tatweel is appended, so the correction does not add a horizontal stroke.
+ * In the Arabic form the seat-number barcode is enlarged slightly and lifted,
+ * and the غائب/غاش labels move down together with their circles.
  * Only the student identity fields and the school name are printed over the
  * remaining template; its questions, bubbles and instructions stay intact.
  */
 
-import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.46.0";
+import { TRIAL_ANSWER_LAYOUTS, pickTrialAnswerIndexes } from "./trial-answers.js?v=1.47.0";
 
 // A 210mm-wide A4 page is about 794 CSS pixels wide (96 dpi), so 3.125
 // produces a 2481×3509 px sheet: 300 dpi at print size.
@@ -48,8 +50,8 @@ const EN_TEMPLATE_X_OFFSET = (27 * PAGE.width) / TEMPLATE_WIDTH;
 const EN_TEMPLATE_Y_OFFSET = (-30 * PAGE.height) / TEMPLATE_HEIGHT;
 const BODY_FONT = 'Calibri, "IBM Plex Sans Arabic", Tahoma, sans-serif';
 const ANSWER_TEMPLATE_URLS = Object.freeze({
-  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.46.0", import.meta.url).href,
-  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.46.0", import.meta.url).href,
+  ar: new URL("../img/answer-sheets/template-all-1448.png?v=1.47.0", import.meta.url).href,
+  en: new URL("../img/answer-sheets/template-en-1448.png?v=1.47.0", import.meta.url).href,
 });
 
 // Code 39 module patterns for the ten digits, plus the * start/stop delimiter.
@@ -338,17 +340,20 @@ function drawSchoolName(ctx, rawSchoolName, version) {
   ctx.restore();
 }
 
-function drawSeatBarcode(ctx, rawSeatNumber) {
+function drawSeatBarcode(ctx, rawSeatNumber, version) {
   const seatNumber = String(rawSeatNumber ?? "").replace(/\D/g, "");
   if (!seatNumber) return;
 
   const bits = code39Bits(seatNumber);
+  const isArabic = version === "ar";
   const maxWidth = 206;
-  const moduleWidth = Math.min(1.1, maxWidth / bits.length);
+  // Arabic: widen modules by ~9% and enlarge the 55px-high bars to 60px.
+  const moduleWidth = Math.min(isArabic ? 1.2 : 1.1, maxWidth / bits.length);
   const centerX = x(303.5);
   const left = centerX - (moduleWidth * bits.length) / 2;
-  const top = y(91.5);
-  const bottom = y(146.5);
+  // Arabic: move the enlarged barcode's centre up ~8 source-pixels.
+  const top = y(isArabic ? 81 : 91.5);
+  const bottom = y(isArabic ? 141 : 146.5);
   ctx.save();
   ctx.fillStyle = "#000000";
   let index = 0;
@@ -397,7 +402,7 @@ function drawCivilRecordNumber(ctx, rawStudentId, version) {
 function drawStudentHeader(ctx, student, subject, schoolName, version) {
   drawSignatureStrip(ctx, version);
   drawSchoolName(ctx, schoolName, version);
-  drawSeatBarcode(ctx, student.seatNumber);
+  drawSeatBarcode(ctx, student.seatNumber, version);
   drawSeatNumberUnderLabel(ctx, student.seatNumber);
   drawCivilRecordNumber(ctx, student.studentId, version);
   drawHeaderField(ctx, student.name, 194, { startSize: 16.5, minSize: 10.2 });
